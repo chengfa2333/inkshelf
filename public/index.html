@@ -212,6 +212,8 @@
                 <label class="sort-control" for="sortSelect">
                   <span>排序</span>
                   <select id="sortSelect">
+                    <option value="name">按名称</option>
+                    <option value="author">按作者</option>
                     <option value="alpha">字母优先</option>
                     <option value="numeric">数字优先</option>
                     <option value="chinese">中文拼音</option>
@@ -323,7 +325,7 @@
                     <div><dt>出版日期</dt><dd id="seriesDetailReleaseDate">未设置</dd></div>
                     <div><dt>语言</dt><dd id="seriesDetailLanguage">未设置</dd></div>
                     <div><dt>年龄分级</dt><dd id="seriesDetailRating">未设置</dd></div>
-                    <div><dt>来源</dt><dd id="seriesDetailSource">本地图源</dd></div>
+                    <div><dt>来源</dt><dd><a class="series-source-link" id="seriesDetailSource">本地图源</a></dd></div>
                     <div class="series-tag-fact"><dt>标签</dt><dd><div class="series-tags" id="seriesDetailTags"></div></dd></div>
                   </dl>
                 </section>

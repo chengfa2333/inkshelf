@@ -16,6 +16,10 @@ const { version: APP_VERSION } = require("../package.json");
 const PUBLIC_DIR = path.join(__dirname, "..", "public");
 const MAX_JSON_BODY = 64 * 1024;
 const MAX_COVER_BYTES = 10 * 1024 * 1024;
+const NAME_COLLATOR = new Intl.Collator("zh-CN-u-co-pinyin", {
+  numeric: true,
+  sensitivity: "base",
+});
 const CONTENT_TYPE_LABELS = {
   manga: "日漫",
   manhua: "国漫",
@@ -816,7 +820,20 @@ function createApp(config) {
           ageRating === "__unset__" ? !item.ageRating : item.ageRating === ageRating,
         );
       }
-      if (sort === "updated") {
+      if (sort === "author") {
+        series.sort((left, right) => {
+          const leftAuthor = String(left.author || "").trim();
+          const rightAuthor = String(right.author || "").trim();
+          if (leftAuthor && !rightAuthor) return -1;
+          if (!leftAuthor && rightAuthor) return 1;
+          return (
+            NAME_COLLATOR.compare(leftAuthor, rightAuthor) ||
+            NAME_COLLATOR.compare(left.title, right.title)
+          );
+        });
+      } else if (sort === "name") {
+        series.sort((left, right) => NAME_COLLATOR.compare(left.title, right.title));
+      } else if (sort === "updated") {
         series.sort(
           (left, right) =>
             Date.parse(right.updatedAt || 0) - Date.parse(left.updatedAt || 0),
@@ -877,7 +894,20 @@ function createApp(config) {
           ageRating === "__unset__" ? !comic.ageRating : comic.ageRating === ageRating,
         );
       }
-      if (sort === "updated") {
+      if (sort === "author") {
+        comics.sort((left, right) => {
+          const leftAuthor = String(left.author || "").trim();
+          const rightAuthor = String(right.author || "").trim();
+          if (leftAuthor && !rightAuthor) return -1;
+          if (!leftAuthor && rightAuthor) return 1;
+          return (
+            NAME_COLLATOR.compare(leftAuthor, rightAuthor) ||
+            NAME_COLLATOR.compare(left.title, right.title)
+          );
+        });
+      } else if (sort === "name") {
+        comics.sort((left, right) => NAME_COLLATOR.compare(left.title, right.title));
+      } else if (sort === "updated") {
         comics.sort(
           (left, right) =>
             Date.parse(right.updatedAt || 0) - Date.parse(left.updatedAt || 0),

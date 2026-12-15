@@ -153,7 +153,26 @@ test("health endpoint is public", async () => {
   assert.equal(response.status, 200);
   const health = await response.json();
   assert.equal(health.status, "ok");
-  assert.equal(health.version, "2.10.0");
+  assert.equal(health.version, "2.11.0");
+});
+
+test("series detail source is rendered as a real external link", async () => {
+  const page = await (await request("/", { headers: authHeaders })).text();
+  assert.match(
+    page,
+    /<a class="series-source-link" id="seriesDetailSource">本地图源<\/a>/,
+  );
+  assert.match(page, /<option value="name">按名称<\/option>/);
+  assert.match(page, /<option value="author">按作者<\/option>/);
+  const script = await fs.promises.readFile(
+    path.join(__dirname, "..", "public", "app.js"),
+    "utf8",
+  );
+  assert.match(script, /ui\.seriesDetailSource\.href = sourceLink\.url/);
+  assert.match(script, /ui\.seriesDetailSource\.target = "_blank"/);
+  assert.match(script, /ui\.seriesDetailSource\.rel = "noopener noreferrer"/);
+  assert.match(script, /if \(mode === "name"\)/);
+  assert.match(script, /if \(mode === "author"\)/);
 });
 
 test("library API requires configured authentication", async () => {

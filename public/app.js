@@ -725,6 +725,26 @@
   }
 
   function compareSeries(left, right, mode = state.sort) {
+    if (mode === "name") {
+      return (
+        chineseCollator.compare(left.title, right.title) ||
+        alphaCollator.compare(left.title, right.title)
+      );
+    }
+    if (mode === "author") {
+      const leftAuthor = String(left.author || "").trim();
+      const rightAuthor = String(right.author || "").trim();
+      if (leftAuthor && !rightAuthor) {
+        return -1;
+      }
+      if (!leftAuthor && rightAuthor) {
+        return 1;
+      }
+      return (
+        chineseCollator.compare(leftAuthor, rightAuthor) ||
+        chineseCollator.compare(left.title, right.title)
+      );
+    }
     if (mode === "updated") {
       return Date.parse(right.updatedAt || 0) - Date.parse(left.updatedAt || 0);
     }
@@ -1737,8 +1757,28 @@
     ui.seriesDetailReleaseDate.textContent = series.releaseDate || "未设置";
     ui.seriesDetailStatus.textContent =
       statusLabel(series.status) || "未设置";
-    ui.seriesDetailSource.textContent =
-      linkList(series)[0]?.label || "本地图源";
+    const sourceLink = linkList(series)[0];
+    if (sourceLink) {
+      const sourceLabel = sourceLink.label || "外部来源";
+      ui.seriesDetailSource.textContent = sourceLabel;
+      ui.seriesDetailSource.href = sourceLink.url;
+      ui.seriesDetailSource.target = "_blank";
+      ui.seriesDetailSource.rel = "noopener noreferrer";
+      ui.seriesDetailSource.title = `在外网新标签中打开：${sourceLink.url}`;
+      ui.seriesDetailSource.setAttribute(
+        "aria-label",
+        `打开外网来源：${sourceLabel}`,
+      );
+      ui.seriesDetailSource.classList.add("is-link");
+    } else {
+      ui.seriesDetailSource.textContent = "本地图源";
+      ui.seriesDetailSource.removeAttribute("href");
+      ui.seriesDetailSource.removeAttribute("target");
+      ui.seriesDetailSource.removeAttribute("rel");
+      ui.seriesDetailSource.removeAttribute("title");
+      ui.seriesDetailSource.removeAttribute("aria-label");
+      ui.seriesDetailSource.classList.remove("is-link");
+    }
     ui.seriesDetailDescription.textContent =
       series.description || "暂无简介。";
     ui.seriesDetailTags.replaceChildren();
@@ -4855,7 +4895,7 @@
     }
     state.appStarted = true;
     startAutoRefresh();
-    if (!["alpha", "numeric", "chinese", "updated"].includes(state.sort)) {
+    if (!["name", "author", "alpha", "numeric", "chinese", "updated"].includes(state.sort)) {
       state.sort = "alpha";
     }
     if (!["order", "reverse", "title", "numeric"].includes(state.chapterSort)) {

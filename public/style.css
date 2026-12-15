@@ -3717,6 +3717,30 @@ body {
   white-space: nowrap;
 }
 
+.series-source-link {
+  color: inherit;
+  text-decoration: none;
+}
+
+.series-source-link.is-link {
+  color: var(--gold);
+  cursor: pointer;
+  text-decoration: underline;
+  text-decoration-color: rgba(199, 170, 114, 0.45);
+  text-underline-offset: 0.22em;
+}
+
+.series-source-link.is-link:hover {
+  color: #e2c790;
+  text-decoration-color: currentColor;
+}
+
+.series-source-link.is-link::after {
+  content: " ↗";
+  font-size: 0.86em;
+  text-decoration: none;
+}
+
 .series-tags {
   display: flex;
   gap: 0.4rem;
