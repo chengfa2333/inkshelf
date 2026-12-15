@@ -1,0 +1,3 @@
+# InkShelf
+
+Initializing repository...
