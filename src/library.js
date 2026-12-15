@@ -65,7 +65,7 @@ function chapterLabel(index) {
 }
 
 function sortByName(left, right) {
-  return left.localeCompare(right, undefined, { numeric: true, sensitivity: "base" });
+  return left.localeCompare(right, "zh-CN", { numeric: true, sensitivity: "base" });
 }
 
 function isMarkdown(fileName) {

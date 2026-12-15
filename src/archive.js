@@ -200,7 +200,7 @@ async function readZipIndex(filePath) {
     }
 
     entries.sort((left, right) =>
-      left.name.localeCompare(right.name, undefined, {
+      left.name.localeCompare(right.name, "zh-CN", {
         numeric: true,
         sensitivity: "base",
       }),
@@ -218,7 +218,7 @@ async function readZipIndex(filePath) {
       };
       return (
         priority(left.name) - priority(right.name) ||
-        left.name.localeCompare(right.name, undefined, {
+        left.name.localeCompare(right.name, "zh-CN", {
           numeric: true,
           sensitivity: "base",
         })
