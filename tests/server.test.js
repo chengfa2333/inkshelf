@@ -153,7 +153,7 @@ test("health endpoint is public", async () => {
   assert.equal(response.status, 200);
   const health = await response.json();
   assert.equal(health.status, "ok");
-  assert.equal(health.version, "2.11.0");
+  assert.equal(health.version, "2.12.0");
 });
 
 test("series detail source is rendered as a real external link", async () => {
@@ -164,6 +164,7 @@ test("series detail source is rendered as a real external link", async () => {
   );
   assert.match(page, /<option value="name">按名称<\/option>/);
   assert.match(page, /<option value="author">按作者<\/option>/);
+  assert.match(page, /id="metadataSortTitle"/);
   const script = await fs.promises.readFile(
     path.join(__dirname, "..", "public", "app.js"),
     "utf8",
@@ -173,6 +174,7 @@ test("series detail source is rendered as a real external link", async () => {
   assert.match(script, /ui\.seriesDetailSource\.rel = "noopener noreferrer"/);
   assert.match(script, /if \(mode === "name"\)/);
   assert.match(script, /if \(mode === "author"\)/);
+  assert.match(script, /sortTitle: ui\.metadataSortTitle\.value/);
 });
 
 test("library API requires configured authentication", async () => {
@@ -359,6 +361,7 @@ test("comic metadata supports editable fields, links and search", async () => {
   const metadata = {
     title: "自定义标题",
     originalTitle: "Original Title",
+    sortTitle: "0000 排序标题",
     author: "测试社团",
     contentType: "manga",
     ageRating: "explicit",
@@ -386,6 +389,7 @@ test("comic metadata supports editable fields, links and search", async () => {
   const updated = await updateResponse.json();
   assert.equal(updated.series.title, "自定义标题");
   assert.equal(updated.series.originalTitle, "Original Title");
+  assert.equal(updated.series.sortTitle, "0000 排序标题");
   assert.equal(updated.series.author, "测试社团");
   assert.equal(updated.series.contentType, "manga");
   assert.equal(updated.series.ageRating, "explicit");
@@ -399,9 +403,28 @@ test("comic metadata supports editable fields, links and search", async () => {
   );
   assert.match(syncedMarkdown, /language: zh/);
   assert.match(syncedMarkdown, /releaseDate: 2026-12-14/);
+  assert.match(syncedMarkdown, /sortTitle: "0000 排序标题"/);
   assert.match(syncedMarkdown, /status: ongoing/);
   assert.equal(updated.series.tags[0].name, "科幻");
   assert.equal(updated.series.links[0].label, "E-Hentai");
+
+  const sortTitleSearch = await request(
+    `/api/series?q=${encodeURIComponent("0000 排序标题")}`,
+    { headers: authHeaders },
+  );
+  const sortTitleResult = await sortTitleSearch.json();
+  assert.equal(sortTitleResult.series.length, 1);
+  assert.equal(sortTitleResult.series[0].id, comic.id);
+
+  const nameSorted = await (
+    await request("/api/series?sort=name", { headers: authHeaders })
+  ).json();
+  assert.equal(nameSorted.series[0].id, comic.id);
+
+  const authorSorted = await (
+    await request("/api/series?sort=author", { headers: authHeaders })
+  ).json();
+  assert.equal(authorSorted.series.find((item) => item.id === comic.id).author, "测试社团");
 
   const authorSearch = await request(
     `/api/series?q=${encodeURIComponent("测试社团")}`,

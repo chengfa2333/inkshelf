@@ -20,6 +20,10 @@ const NAME_COLLATOR = new Intl.Collator("zh-CN-u-co-pinyin", {
   numeric: true,
   sensitivity: "base",
 });
+
+function sortTitleFor(item) {
+  return String(item?.sortTitle || "").trim() || String(item?.title || "");
+}
 const CONTENT_TYPE_LABELS = {
   manga: "日漫",
   manhua: "国漫",
@@ -418,6 +422,7 @@ function createApp(config) {
       sourceTitle: comic.title,
       title: metadata.title || series?.title || comic.title,
       originalTitle: metadata.originalTitle,
+      sortTitle: metadata.sortTitle,
       author: metadata.author,
       contentType: metadata.contentType,
       ageRating: metadata.ageRating,
@@ -458,6 +463,7 @@ function createApp(config) {
       sourceTitle: publicSeries.title,
       title: metadata.title || publicSeries.title,
       originalTitle: metadata.originalTitle,
+      sortTitle: metadata.sortTitle,
       author: metadata.author,
       contentType: metadata.contentType,
       ageRating: metadata.ageRating,
@@ -482,6 +488,7 @@ function createApp(config) {
       series.title,
       series.sourceTitle,
       series.originalTitle,
+      series.sortTitle,
       series.author,
       CONTENT_TYPE_LABELS[series.contentType] || series.contentType,
       AGE_RATING_LABELS[series.ageRating] || series.ageRating,
@@ -828,11 +835,13 @@ function createApp(config) {
           if (!leftAuthor && rightAuthor) return 1;
           return (
             NAME_COLLATOR.compare(leftAuthor, rightAuthor) ||
-            NAME_COLLATOR.compare(left.title, right.title)
+            NAME_COLLATOR.compare(sortTitleFor(left), sortTitleFor(right))
           );
         });
       } else if (sort === "name") {
-        series.sort((left, right) => NAME_COLLATOR.compare(left.title, right.title));
+        series.sort((left, right) =>
+          NAME_COLLATOR.compare(sortTitleFor(left), sortTitleFor(right)),
+        );
       } else if (sort === "updated") {
         series.sort(
           (left, right) =>
@@ -840,7 +849,7 @@ function createApp(config) {
         );
       } else {
         series.sort((left, right) =>
-          left.title.localeCompare(right.title, "zh-CN", {
+          sortTitleFor(left).localeCompare(sortTitleFor(right), "zh-CN", {
             numeric: true,
             sensitivity: "base",
           }),
@@ -872,6 +881,7 @@ function createApp(config) {
           [
             comic.title,
             comic.sourceTitle,
+            comic.sortTitle,
             comic.author,
             comic.parent,
             comic.relativePath,
@@ -902,11 +912,13 @@ function createApp(config) {
           if (!leftAuthor && rightAuthor) return 1;
           return (
             NAME_COLLATOR.compare(leftAuthor, rightAuthor) ||
-            NAME_COLLATOR.compare(left.title, right.title)
+            NAME_COLLATOR.compare(sortTitleFor(left), sortTitleFor(right))
           );
         });
       } else if (sort === "name") {
-        comics.sort((left, right) => NAME_COLLATOR.compare(left.title, right.title));
+        comics.sort((left, right) =>
+          NAME_COLLATOR.compare(sortTitleFor(left), sortTitleFor(right)),
+        );
       } else if (sort === "updated") {
         comics.sort(
           (left, right) =>
@@ -914,7 +926,7 @@ function createApp(config) {
         );
       } else {
         comics.sort((left, right) =>
-          left.title.localeCompare(right.title, "zh-CN", {
+          sortTitleFor(left).localeCompare(sortTitleFor(right), "zh-CN", {
             numeric: true,
             sensitivity: "base",
           }),

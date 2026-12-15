@@ -238,6 +238,7 @@
     metadataSourcePath: element("metadataSourcePath"),
     metadataTitle: element("metadataTitle"),
     metadataOriginalTitle: element("metadataOriginalTitle"),
+    metadataSortTitle: element("metadataSortTitle"),
     metadataAuthor: element("metadataAuthor"),
     metadataTags: element("metadataTags"),
     metadataContentType: element("metadataContentType"),
@@ -724,11 +725,17 @@
     return match ? Number(match[1]) : null;
   }
 
+  function sortTitleFor(comic) {
+    return String(comic?.sortTitle || "").trim() || String(comic?.title || "");
+  }
+
   function compareSeries(left, right, mode = state.sort) {
+    const leftTitle = sortTitleFor(left);
+    const rightTitle = sortTitleFor(right);
     if (mode === "name") {
       return (
-        chineseCollator.compare(left.title, right.title) ||
-        alphaCollator.compare(left.title, right.title)
+        chineseCollator.compare(leftTitle, rightTitle) ||
+        alphaCollator.compare(leftTitle, rightTitle)
       );
     }
     if (mode === "author") {
@@ -742,15 +749,15 @@
       }
       return (
         chineseCollator.compare(leftAuthor, rightAuthor) ||
-        chineseCollator.compare(left.title, right.title)
+        chineseCollator.compare(leftTitle, rightTitle)
       );
     }
     if (mode === "updated") {
       return Date.parse(right.updatedAt || 0) - Date.parse(left.updatedAt || 0);
     }
     if (mode === "numeric") {
-      const leftNumber = leadingNumber(left.title);
-      const rightNumber = leadingNumber(right.title);
+      const leftNumber = leadingNumber(leftTitle);
+      const rightNumber = leadingNumber(rightTitle);
       if (leftNumber !== null && rightNumber !== null && leftNumber !== rightNumber) {
         return leftNumber - rightNumber;
       }
@@ -760,17 +767,17 @@
       if (leftNumber === null && rightNumber !== null) {
         return 1;
       }
-      return alphaCollator.compare(left.title, right.title);
+      return alphaCollator.compare(leftTitle, rightTitle);
     }
     if (mode === "chinese") {
       const categoryDiff =
-        (/\p{Script=Han}/u.test(left.title.charAt(0)) ? 0 : 1) -
-        (/\p{Script=Han}/u.test(right.title.charAt(0)) ? 0 : 1);
-      return categoryDiff || chineseCollator.compare(left.title, right.title);
+        (/\p{Script=Han}/u.test(leftTitle.charAt(0)) ? 0 : 1) -
+        (/\p{Script=Han}/u.test(rightTitle.charAt(0)) ? 0 : 1);
+      return categoryDiff || chineseCollator.compare(leftTitle, rightTitle);
     }
     return (
-      characterCategory(left.title) - characterCategory(right.title) ||
-      alphaCollator.compare(left.title, right.title)
+      characterCategory(leftTitle) - characterCategory(rightTitle) ||
+      alphaCollator.compare(leftTitle, rightTitle)
     );
   }
 
@@ -1046,6 +1053,7 @@
           comic.title,
           comic.sourceTitle,
           comic.originalTitle,
+          comic.sortTitle,
           comic.author,
           contentTypeLabel(comic.contentType),
           ageRatingLabel(comic.ageRating),
@@ -3466,6 +3474,7 @@
     ui.metadataTitle.value =
       comic.title && comic.title !== comic.sourceTitle ? comic.title : "";
     ui.metadataOriginalTitle.value = comic.originalTitle || "";
+    ui.metadataSortTitle.value = comic.sortTitle || "";
     ui.metadataAuthor.value = comic.author || "";
     ui.metadataContentType.value = comic.contentType || "";
     ui.metadataAgeRating.value = comic.ageRating || "";
@@ -3518,6 +3527,7 @@
         state.detailCache.set(chapter.id, {
           ...cached,
           seriesTitle: updatedSeries.title,
+          sortTitle: updatedSeries.sortTitle,
           author: updatedSeries.author,
           contentType: updatedSeries.contentType,
           ageRating: updatedSeries.ageRating,
@@ -3535,6 +3545,7 @@
       Object.assign(state.reader, {
         title: updatedSeries.title,
         originalTitle: updatedSeries.originalTitle,
+        sortTitle: updatedSeries.sortTitle,
         seriesTitle: updatedSeries.title,
         sourceTitle: updatedSeries.sourceTitle,
         author: updatedSeries.author,
@@ -3586,6 +3597,7 @@
         {
           title: ui.metadataTitle.value,
           originalTitle: ui.metadataOriginalTitle.value,
+          sortTitle: ui.metadataSortTitle.value,
           author: ui.metadataAuthor.value,
           contentType: ui.metadataContentType.value,
           ageRating: ui.metadataAgeRating.value,
