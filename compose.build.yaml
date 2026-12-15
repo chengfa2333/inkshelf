@@ -1,0 +1,24 @@
+services:
+  inkshelf:
+    build: .
+    image: inkshelf:local
+    container_name: inkshelf
+    restart: unless-stopped
+    init: true
+    ports:
+      - "${INKSHELF_PORT:-14777}:14777"
+    environment:
+      TZ: "${TZ:-Asia/Shanghai}"
+      COMICS_DIR: /comics
+      DATA_DIR: /data
+      APP_USER: "${APP_USER:-admin}"
+      APP_PASSWORD: "${APP_PASSWORD:-}"
+      AUTO_SCAN_INTERVAL: "${AUTO_SCAN_INTERVAL:-60}"
+    volumes:
+      - "${COMICS_PATH:-/vol2/1000/Alist/Comic/test}:/comics:rw"
+      - inkshelf_data:/data
+    security_opt:
+      - no-new-privileges:true
+
+volumes:
+  inkshelf_data:

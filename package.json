@@ -1,0 +1,15 @@
+{
+  "name": "inkshelf-manga-reader",
+  "version": "2.10.0",
+  "private": true,
+  "description": "A self-hosted manga and comic reader for fnOS, NAS and home servers.",
+  "type": "commonjs",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node --watch server.js",
+    "test": "node --test"
+  }
+}

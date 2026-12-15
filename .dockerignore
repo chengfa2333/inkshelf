@@ -1,0 +1,14 @@
+.git
+.gitignore
+.env
+data
+dist
+outputs
+work
+test
+tests
+*.log
+.DS_Store
+Thumbs.db
+@eaDir
+#recycle

@@ -1,0 +1,41 @@
+services:
+  inkshelf:
+    image: "${INKSHELF_IMAGE:-ghcr.io/chengfa2333/inkshelf:latest}"
+    pull_policy: always
+    container_name: inkshelf
+    restart: unless-stopped
+    init: true
+    labels:
+      com.centurylinklabs.watchtower.enable: "true"
+    ports:
+      - "${INKSHELF_PORT:-14777}:14777"
+    environment:
+      TZ: "${TZ:-Asia/Shanghai}"
+      COMICS_DIR: /comics
+      DATA_DIR: /data
+      APP_USER: "${APP_USER:-admin}"
+      APP_PASSWORD: "${APP_PASSWORD:-}"
+      AUTO_SCAN_INTERVAL: "${AUTO_SCAN_INTERVAL:-60}"
+    volumes:
+      # Change the left side to your fnOS comic directory.
+      - "${COMICS_PATH:-/vol2/1000/Alist/Comic/test}:/comics:rw"
+      - inkshelf_data:/data
+    security_opt:
+      - no-new-privileges:true
+
+  watchtower:
+    image: containrrr/watchtower:1.7.1
+    container_name: inkshelf-watchtower
+    restart: unless-stopped
+    environment:
+      TZ: "${TZ:-Asia/Shanghai}"
+      WATCHTOWER_LABEL_ENABLE: "true"
+      WATCHTOWER_CLEANUP: "true"
+      WATCHTOWER_POLL_INTERVAL: "${WATCHTOWER_POLL_INTERVAL:-3600}"
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+    security_opt:
+      - no-new-privileges:true
+
+volumes:
+  inkshelf_data:

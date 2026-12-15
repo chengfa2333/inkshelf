@@ -1,0 +1,1056 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#000000" />
+    <meta
+      name="description"
+      content="一个运行在飞牛 OS、NAS 与家庭服务器上的自托管漫画阅读器。"
+    />
+    <title>书架 · 漫画阅读器</title>
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="stylesheet" href="/style.css" />
+    <script src="/app.js" defer></script>
+  </head>
+  <body>
+    <div class="app-shell" id="appShell">
+      <header class="site-header" id="siteHeader">
+        <button class="rail-toggle-button" id="sidebarToggleButton" type="button" title="打开书架菜单" aria-expanded="false">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M4 7h16M4 12h16M4 17h16"></path>
+          </svg>
+        </button>
+        <a class="brand" href="#/" aria-label="返回书架">
+          <span class="brand-seal" id="brandSeal" aria-hidden="true">书</span>
+          <span class="brand-copy">
+            <strong id="brandName">书架</strong>
+            <small>LIBRARY</small>
+          </span>
+        </a>
+
+        <div class="header-context" id="headerContext" hidden>
+          <button class="header-back-button" id="headerBackButton" type="button" title="返回书架">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="m15 18-6-6 6-6"></path>
+            </svg>
+          </button>
+          <strong id="headerSeriesTitle">系列</strong>
+        </div>
+
+        <label class="search-box" for="searchInput">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <circle cx="11" cy="11" r="6.5"></circle>
+            <path d="m16 16 4.2 4.2"></path>
+          </svg>
+          <input
+            id="searchInput"
+            type="search"
+            placeholder="搜索标题、作者、标签或简介…"
+            autocomplete="off"
+            spellcheck="false"
+          />
+          <kbd>/</kbd>
+        </label>
+
+        <div class="header-actions">
+          <button class="icon-button" id="refreshButton" type="button" title="刷新书架">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M20 11a8 8 0 1 0-2.3 5.7"></path>
+              <path d="M20 4v7h-7"></path>
+            </svg>
+            <span>刷新</span>
+          </button>
+          <button class="icon-button" id="rescanButton" type="button" title="重新扫描漫画库">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M3 7h7l2 2h9v10H3Z"></path>
+              <path d="M12 12v4M10 14h4"></path>
+            </svg>
+            <span>扫描</span>
+          </button>
+          <button class="icon-button" id="settingsButton" type="button" title="阅读设置">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <circle cx="12" cy="12" r="3"></circle>
+              <path
+                d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1-2.8 2.8-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.6v.2h-4V21a1.7 1.7 0 0 0-1-1.6 1.7 1.7 0 0 0-1.9.3l-.1.1L4.2 17l.1-.1a1.7 1.7 0 0 0 .3-1.9A1.7 1.7 0 0 0 3 14H2.8v-4H3a1.7 1.7 0 0 0 1.6-1 1.7 1.7 0 0 0-.3-1.9L4.2 7 7 4.2l.1.1a1.7 1.7 0 0 0 1.9.3A1.7 1.7 0 0 0 10 3v-.2h4V3a1.7 1.7 0 0 0 1 1.6 1.7 1.7 0 0 0 1.9-.3l.1-.1L19.8 7l-.1.1a1.7 1.7 0 0 0-.3 1.9 1.7 1.7 0 0 0 1.6 1h.2v4H21a1.7 1.7 0 0 0-1.6 1Z"
+              ></path>
+            </svg>
+            <span>设置</span>
+          </button>
+        </div>
+      </header>
+
+      <div class="sidebar-scrim" id="sidebarScrim" hidden></div>
+
+      <div class="content-layout">
+        <aside class="sidebar" id="sidebar">
+          <nav class="sidebar-nav" aria-label="书架分类">
+            <button class="nav-item is-active" type="button" data-view="all">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <rect x="3" y="3" width="7" height="7" rx="1"></rect>
+                <rect x="14" y="3" width="7" height="7" rx="1"></rect>
+                <rect x="3" y="14" width="7" height="7" rx="1"></rect>
+                <rect x="14" y="14" width="7" height="7" rx="1"></rect>
+              </svg>
+              <span>全部书架</span>
+              <b id="allCount">0</b>
+            </button>
+            <button class="nav-item" type="button" data-view="recent">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <circle cx="12" cy="12" r="9"></circle>
+                <path d="M12 7v5l3.2 2"></path>
+              </svg>
+              <span>继续阅读</span>
+              <b id="recentCount">0</b>
+            </button>
+            <button class="nav-item" type="button" data-view="history">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M3 12a9 9 0 1 0 2.6-6.3L3 8"></path>
+                <path d="M3 3v5h5M12 7v5l3 2"></path>
+              </svg>
+              <span>阅读历史</span>
+              <b id="historyCount">0</b>
+            </button>
+            <button class="nav-item" type="button" data-view="favorites">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path
+                  d="m12 20.2-1.4-1.3C5.4 14.3 2 11.2 2 7.4A4.4 4.4 0 0 1 6.4 3c2 0 3.7 1 4.6 2.5A5.5 5.5 0 0 1 15.6 3 4.4 4.4 0 0 1 20 7.4c0 3.8-3.4 6.9-8.6 11.5Z"
+                ></path>
+              </svg>
+              <span>我的收藏</span>
+              <b id="favoriteCount">0</b>
+            </button>
+          </nav>
+
+          <div class="custom-shelves">
+            <div class="custom-shelves-heading">
+              <span>自定义书架</span>
+              <button class="shelf-add-button" id="newShelfButton" type="button" title="新建书架">
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M12 5v14M5 12h14"></path>
+                </svg>
+              </button>
+            </div>
+            <nav class="custom-shelves-nav" id="customShelvesNav" aria-label="自定义书架"></nav>
+          </div>
+
+          <div class="sidebar-account" id="sidebarAccount">
+            <button class="sidebar-user-button" id="currentUserButton" type="button" title="用户与用户组">
+              <span class="sidebar-user-avatar" id="currentUserAvatar">书</span>
+              <span class="sidebar-user-copy">
+                <strong id="currentUserName">未登录</strong>
+                <small id="currentUserMeta">访客</small>
+              </span>
+            </button>
+            <button class="sidebar-account-button" id="logoutButton" type="button">退出</button>
+          </div>
+
+        </aside>
+
+        <main class="main-content">
+          <div id="libraryPage">
+          <section class="library-hero" id="libraryHero">
+            <div class="hero-copy">
+              <span class="eyebrow" id="heroEyebrow">PERSONAL LIBRARY</span>
+              <h1 id="heroTitle">漫画库</h1>
+              <p id="heroDescription">正在整理漫画库…</p>
+            </div>
+            <div class="hero-stats" aria-label="漫画库统计">
+              <div>
+                <strong id="heroComicCount">—</strong>
+                <span>本漫画</span>
+              </div>
+              <i aria-hidden="true"></i>
+              <div>
+                <strong id="heroPageCount">—</strong>
+                <span>页内容</span>
+              </div>
+              <i aria-hidden="true"></i>
+              <div>
+                <strong id="heroProgressCount">—</strong>
+                <span>本在读</span>
+              </div>
+            </div>
+          </section>
+
+          <section class="library-section" aria-labelledby="libraryTitle">
+            <div class="section-heading">
+              <div>
+                <h2 id="libraryTitle">全部书架</h2>
+                <p id="librarySubtitle">内容正在载入</p>
+              </div>
+              <div class="section-tools" id="libraryTools">
+                <label class="filter-control" for="typeFilter">
+                  <span>类型</span>
+                  <select id="typeFilter">
+                    <option value="">全部类型</option>
+                    <option value="manga">日漫</option>
+                    <option value="manhua">国漫</option>
+                    <option value="manhwa">韩漫</option>
+                    <option value="comic">欧美漫画</option>
+                    <option value="webtoon">条漫</option>
+                    <option value="doujinshi">同人志</option>
+                    <option value="artbook">画集</option>
+                    <option value="novel">轻小说</option>
+                    <option value="other">其他</option>
+                    <option value="__unset__">未设置</option>
+                  </select>
+                </label>
+                <label class="filter-control" for="ratingFilter">
+                  <span>分级</span>
+                  <select id="ratingFilter">
+                    <option value="">全部分级</option>
+                    <option value="all">全年龄</option>
+                    <option value="teen">青少年</option>
+                    <option value="mature">成熟内容</option>
+                    <option value="explicit">成人内容</option>
+                    <option value="unknown">未分级</option>
+                    <option value="__unset__">未设置</option>
+                  </select>
+                </label>
+                <label class="sort-control" for="sortSelect">
+                  <span>排序</span>
+                  <select id="sortSelect">
+                    <option value="alpha">字母优先</option>
+                    <option value="numeric">数字优先</option>
+                    <option value="chinese">中文拼音</option>
+                    <option value="updated">按更新时间</option>
+                  </select>
+                </label>
+                <button class="icon-button shelf-manage-button" id="shelfManageButton" type="button" hidden>
+                  编辑书架
+                </button>
+              </div>
+            </div>
+
+            <div class="comic-grid" id="comicGrid" aria-live="polite"></div>
+
+            <div class="history-panel" id="historyPanel" hidden>
+              <div class="history-panel-heading">
+                <div>
+                  <strong>最近阅读记录</strong>
+                  <small id="historySummary">按最后阅读时间排序</small>
+                </div>
+                <button class="secondary-button" id="clearHistoryButton" type="button">清空历史</button>
+              </div>
+              <div class="history-list" id="historyList"></div>
+            </div>
+
+            <div class="empty-state" id="emptyState" hidden>
+              <span class="empty-glyph" aria-hidden="true">卷</span>
+              <h3 id="emptyTitle">书架还是空的</h3>
+              <p id="emptyDescription">
+                把漫画文件夹或 CBZ/ZIP 文件放入映射到 <code>/comics</code> 的目录，然后重新扫描。
+              </p>
+              <button class="primary-button" id="emptyScanButton" type="button">重新扫描</button>
+            </div>
+          </section>
+          </div>
+
+          <section class="series-page" id="seriesPage" hidden>
+            <img class="series-page-backdrop" id="seriesBackdrop" alt="" />
+            <div class="series-page-layout">
+              <div class="series-hero">
+                <aside class="series-cover-column">
+                  <img class="series-cover-image" id="seriesCoverImage" alt="" role="button" tabindex="0" title="放大封面" />
+                </aside>
+
+                <section class="series-info-column">
+                  <span class="series-kicker" id="seriesKicker">SERIES</span>
+                  <p class="series-original-title" id="seriesOriginalTitle" hidden></p>
+                  <h1 id="seriesDetailTitle"></h1>
+
+                  <div class="series-summary-row" aria-label="漫画概要">
+                    <span class="series-summary-item">
+                      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4.5A2.5 2.5 0 0 1 7.5 2H20v16H7.5A2.5 2.5 0 0 0 5 20.5Z"></path><path d="M5 20.5A2.5 2.5 0 0 1 7.5 18H20v4H7.5A2.5 2.5 0 0 1 5 19.5Z"></path></svg>
+                      <strong id="seriesHeroType">漫画</strong>
+                    </span>
+                    <span class="series-summary-item">
+                      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"></path><path d="M14 2v6h6M8 13h8M8 17h8"></path></svg>
+                      <strong id="seriesHeroPages">0 页</strong>
+                    </span>
+                    <span class="series-summary-item">
+                      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M12 7v5l3 2"></path></svg>
+                      <strong id="seriesHeroTime">~0 小时</strong>
+                    </span>
+                  </div>
+
+                  <div class="series-progress-summary">
+                    <span class="series-progress-ring" id="seriesProgressRing" style="--series-progress: 0"><i></i></span>
+                    <strong id="seriesProgressText">0%</strong>
+                  </div>
+
+                  <div class="series-primary-actions">
+                    <button class="series-action-button series-continue-button" id="continueSeriesButton" type="button">
+                      <svg viewBox="0 0 24 24" aria-hidden="true">
+                        <path d="M4 5.5c2.8-.7 5.5.1 8 2 2.5-1.9 5.2-2.7 8-2v13c-2.8-.7-5.5.1-8 2-2.5-1.9-5.2-2.7-8-2Z"></path>
+                        <path d="M12 7.5v13"></path>
+                      </svg>
+                      <span>继续</span>
+                      <svg class="series-continue-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m7 9 5 5 5-5"></path></svg>
+                    </button>
+                    <button class="series-icon-button series-favorite-button" id="seriesFavoriteButton" type="button" title="收藏" aria-label="收藏">
+                      <svg viewBox="0 0 24 24" aria-hidden="true">
+                        <path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1.1 6.2-5.6-2.9-5.6 2.9 1.1-6.2L3 9.6l6.2-.9Z"></path>
+                      </svg>
+                      <span class="visually-hidden">收藏</span>
+                    </button>
+                    <button class="series-icon-button" id="editSeriesButton" type="button" title="编辑漫画信息" aria-label="编辑漫画信息">
+                      <svg viewBox="0 0 24 24" aria-hidden="true">
+                        <path d="M12 20h9"></path>
+                        <path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L8 18l-4 1 1-4Z"></path>
+                      </svg>
+                    </button>
+                    <a class="series-icon-button" id="seriesDownloadButton" href="#" download title="下载整部漫画" aria-label="下载整部漫画">
+                      <svg viewBox="0 0 24 24" aria-hidden="true">
+                        <path d="M12 3v12"></path>
+                        <path d="m7 10 5 5 5-5"></path>
+                        <path d="M5 21h14"></path>
+                      </svg>
+                    </a>
+                  </div>
+
+                  <div class="series-description-block" id="seriesDescriptionSection">
+                    <span>简介</span>
+                    <p id="seriesDetailDescription">暂无简介。</p>
+                  </div>
+
+                  <dl class="series-facts" id="seriesFactsSection">
+                    <div><dt>作者</dt><dd id="seriesDetailAuthor">未知</dd></div>
+                    <div><dt>状态</dt><dd id="seriesDetailStatus">未设置</dd></div>
+                    <div><dt>类型</dt><dd id="seriesDetailType">未设置</dd></div>
+                    <div><dt>出版日期</dt><dd id="seriesDetailReleaseDate">未设置</dd></div>
+                    <div><dt>语言</dt><dd id="seriesDetailLanguage">未设置</dd></div>
+                    <div><dt>年龄分级</dt><dd id="seriesDetailRating">未设置</dd></div>
+                    <div><dt>来源</dt><dd id="seriesDetailSource">本地图源</dd></div>
+                    <div class="series-tag-fact"><dt>标签</dt><dd><div class="series-tags" id="seriesDetailTags"></div></dd></div>
+                  </dl>
+                </section>
+              </div>
+
+              <section class="series-content-panel">
+                <div class="series-tabs-row">
+                  <nav class="series-tabs" aria-label="系列内容导航">
+                    <button class="series-tab is-active" id="seriesChaptersTab" type="button">
+                      章节 <span id="seriesChapterCount">0 个章节</span>
+                    </button>
+                  </nav>
+                  <div class="series-chapter-tools">
+                    <select id="seriesChapterSort" aria-label="章节排序">
+                      <option value="order">章节正序</option>
+                      <option value="reverse">章节倒序</option>
+                      <option value="title">名称排序</option>
+                      <option value="numeric">数字优先</option>
+                    </select>
+                    <button class="series-icon-button" id="seriesPageEditButton" type="button" title="编辑漫画信息" aria-label="编辑漫画信息">
+                      <svg viewBox="0 0 24 24" aria-hidden="true">
+                        <path d="M12 20h9"></path>
+                        <path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L8 18l-4 1 1-4Z"></path>
+                      </svg>
+                    </button>
+                  </div>
+                </div>
+                <section class="series-chapters-column">
+                  <div class="series-chapter-list" id="seriesChapterList"></div>
+                </section>
+              </section>
+            </div>
+          </section>
+        </main>
+      </div>
+    </div>
+
+    <section class="reader-shell" id="readerShell" aria-label="漫画阅读器" hidden>
+      <header class="reader-header" id="readerHeader">
+        <div class="reader-top-pill reader-identity-pill">
+          <button class="reader-icon-button" id="closeReaderButton" type="button" title="返回书架">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="m15 18-6-6 6-6"></path>
+            </svg>
+          </button>
+          <div class="reader-title">
+            <strong id="readerTitle">漫画</strong>
+            <span id="readerLocation">第 1 页</span>
+          </div>
+        </div>
+
+        <div class="reader-top-pill reader-action-pill">
+          <div class="reader-chapter-nav">
+            <button class="reader-icon-button" id="previousChapterButton" type="button" title="上一章">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="m14 6-6 6 6 6"></path>
+                <path d="M19 6v12"></path>
+              </svg>
+            </button>
+            <button class="reader-icon-button" id="nextChapterButton" type="button" title="下一章">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="m10 6 6 6-6 6"></path>
+                <path d="M5 6v12"></path>
+              </svg>
+            </button>
+          </div>
+          <button class="reader-icon-button" id="favoriteButton" type="button" title="收藏">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="m12 20.2-1.4-1.3C5.4 14.3 2 11.2 2 7.4A4.4 4.4 0 0 1 6.4 3c2 0 3.7 1 4.6 2.5A5.5 5.5 0 0 1 15.6 3 4.4 4.4 0 0 1 20 7.4c0 3.8-3.4 6.9-8.6 11.5Z"></path>
+            </svg>
+          </button>
+          <button class="reader-icon-button" id="readerMoreButton" type="button" title="更多阅读控制">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <circle cx="5" cy="12" r="1"></circle>
+              <circle cx="12" cy="12" r="1"></circle>
+              <circle cx="19" cy="12" r="1"></circle>
+            </svg>
+          </button>
+        </div>
+
+        <div class="reader-controls-popover" id="readerControlsPopover" hidden>
+          <button class="reader-control-item" id="metadataEditButton" type="button">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20h9"></path><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L8 18l-4 1 1-4Z"></path></svg>
+            <span>漫画信息</span>
+          </button>
+          <label class="reader-control-select">
+            <span>阅读模式</span>
+            <select id="readerModeSelect">
+              <option value="single">单页</option>
+              <option value="double">双页</option>
+              <option value="vertical">纵向连续</option>
+              <option value="horizontal">横向连续</option>
+            </select>
+          </label>
+          <button class="reader-control-item" id="directionButton" type="button"><span>翻页方向</span><b>右开</b></button>
+          <label class="reader-control-select">
+            <span>页面缩放</span>
+            <select id="readerFitSelect">
+              <option value="original">原始大小</option>
+              <option value="width">适配宽度</option>
+              <option value="height">适配高度</option>
+              <option value="screen">适配屏幕</option>
+            </select>
+          </label>
+          <button class="reader-control-item" id="modeButton" type="button" hidden>单页</button>
+          <button class="reader-control-item" id="fitButton" type="button" hidden>适应</button>
+          <div class="reader-zoom-controls">
+            <button id="zoomOutButton" type="button" title="缩小">−</button>
+            <button id="zoomLabel" type="button" title="重置缩放">100%</button>
+            <button id="zoomInButton" type="button" title="放大">+</button>
+          </div>
+          <button class="reader-control-item" id="pageTrayButton" type="button">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="3" width="16" height="18" rx="2"></rect><path d="M8 7h8M8 11h8M8 15h5"></path></svg>
+            <span>页面列表</span>
+          </button>
+          <a class="reader-control-item reader-download-item" id="readerDownloadButton" href="#" download>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12"></path><path d="m7 10 5 5 5-5"></path><path d="M5 21h14"></path></svg>
+            <span>下载本章</span>
+          </a>
+          <button class="reader-control-item" id="fullscreenButton" type="button">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3H3v5M16 3h5v5M21 16v5h-5M8 21H3v-5"></path></svg>
+            <span>进入全屏</span>
+          </button>
+          <button class="reader-control-item" id="readerSettingsButton" type="button">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"></circle><path d="M12 2v3M12 19v3M4.9 4.9 7 7M17 17l2.1 2.1M2 12h3M19 12h3M4.9 19.1 7 17M17 7l2.1-2.1"></path></svg>
+            <span>阅读设置</span>
+          </button>
+        </div>
+      </header>
+
+      <main class="reader-stage fit-screen mode-single direction-rtl" id="readerStage" tabindex="0">
+        <button class="page-hotzone page-hotzone-previous" id="previousZone" type="button" aria-label="上一页"></button>
+        <div class="page-canvas" id="pageCanvas"></div>
+        <button class="page-hotzone page-hotzone-next" id="nextZone" type="button" aria-label="下一页"></button>
+        <div class="reader-loading" id="readerLoading" hidden>
+          <span></span>
+          <p>正在翻开页面…</p>
+        </div>
+        <div class="reader-message" id="readerMessage" hidden>
+          <strong>图片无法显示</strong>
+          <p id="readerMessageText">请检查文件是否完整。</p>
+        </div>
+      </main>
+
+      <footer class="reader-footer" id="readerFooter">
+        <div class="reader-bottom-dock">
+          <div class="reader-dock-main">
+            <button class="reader-icon-button" id="previousButton" type="button" title="上一页">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="m15 18-6-6 6-6"></path>
+              </svg>
+            </button>
+            <span class="page-counter" id="pageCounter" hidden>1 / 1</span>
+            <button class="reader-page-indicator" id="readerPageIndicator" type="button" title="跳转页码">1 / 1</button>
+            <button class="reader-icon-button" id="nextButton" type="button" title="下一页">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="m9 18 6-6-6-6"></path>
+              </svg>
+            </button>
+            <button class="reader-next-chapter-prompt" id="readerNextChapterPrompt" type="button" hidden>
+              下一话
+              <span id="readerNextChapterLabel"></span>
+            </button>
+          </div>
+          <div class="reader-progress-wrap">
+            <div class="page-hover-bubble" id="pageHoverBubble" hidden></div>
+            <input
+              class="page-range"
+              id="pageRange"
+              type="range"
+              min="0"
+              max="0"
+              value="0"
+              step="1"
+              aria-label="阅读页码"
+            />
+            <div class="progress-meta">
+              <span id="progressRead">已读 0%</span>
+              <span>方向键翻页 · F 全屏 · Esc 返回</span>
+            </div>
+          </div>
+          <form class="reader-page-jump-popover" id="readerPageJumpForm" hidden>
+            <label for="readerPageJumpInput">跳转页码</label>
+            <div>
+              <input id="readerPageJumpInput" type="number" min="1" step="1" />
+              <button type="submit">跳转</button>
+            </div>
+          </form>
+        </div>
+      </footer>
+
+      <aside class="page-tray" id="pageTray" aria-label="页面列表" hidden>
+        <div class="page-tray-heading">
+          <div>
+            <strong>全部页面</strong>
+            <span id="pageTrayCount">0 页</span>
+          </div>
+          <button class="reader-icon-button" id="closePageTrayButton" type="button" title="关闭">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M6 6l12 12M18 6 6 18"></path>
+            </svg>
+          </button>
+        </div>
+        <div class="page-tray-grid" id="pageTrayGrid"></div>
+      </aside>
+
+    </section>
+
+    <dialog class="settings-dialog chapter-dialog" id="chapterDialog">
+      <div class="settings-card chapter-card">
+        <div class="dialog-heading">
+          <div>
+            <span class="eyebrow">SERIES CHAPTERS</span>
+            <h2 id="chapterSeriesTitle">章节</h2>
+          </div>
+          <button class="dialog-close" id="closeChapterDialogButton" type="button" aria-label="关闭">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M6 6l12 12M18 6 6 18"></path>
+            </svg>
+          </button>
+        </div>
+        <p class="chapter-series-meta" id="chapterSeriesMeta"></p>
+        <p class="chapter-series-description" id="chapterSeriesDescription"></p>
+        <div class="chapter-list" id="chapterList"></div>
+      </div>
+    </dialog>
+
+    <dialog class="settings-dialog chapter-edit-dialog" id="chapterEditDialog">
+      <form class="settings-card" id="chapterEditForm">
+        <div class="dialog-heading">
+          <div>
+            <span class="eyebrow">CHAPTER INFORMATION</span>
+            <h2>编辑章节</h2>
+          </div>
+          <button class="dialog-close" id="closeChapterEditButton" type="button" aria-label="关闭">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M6 6l12 12M18 6 6 18"></path>
+            </svg>
+          </button>
+        </div>
+        <label class="field-group">
+          <span>章节标题</span>
+          <input id="chapterEditTitle" type="text" maxlength="200" />
+        </label>
+        <label class="field-group">
+          <span>显示顺序</span>
+          <input id="chapterEditOrder" type="number" min="1" max="9999" step="1" />
+        </label>
+        <label class="field-group">
+          <span>章节简介</span>
+          <textarea id="chapterEditDescription" maxlength="5000" rows="5"></textarea>
+        </label>
+        <p class="chapter-edit-source" id="chapterEditSource"></p>
+        <p class="form-error" id="chapterEditError" role="alert" hidden></p>
+        <div class="dialog-actions">
+          <button class="danger-button" id="resetChapterButton" type="button" hidden>恢复 Markdown 信息</button>
+          <span class="dialog-action-spacer"></span>
+          <button class="secondary-button" id="cancelChapterEditButton" type="button">取消</button>
+          <button class="primary-button" id="saveChapterButton" type="submit">保存章节</button>
+        </div>
+      </form>
+    </dialog>
+
+    <dialog class="cover-lightbox" id="coverLightbox">
+      <button class="cover-lightbox-close" id="closeCoverLightboxButton" type="button" aria-label="关闭">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M6 6l12 12M18 6 6 18"></path>
+        </svg>
+      </button>
+      <img id="coverLightboxImage" alt="封面大图" />
+    </dialog>
+
+    <dialog class="settings-dialog" id="settingsDialog">
+      <form method="dialog" class="settings-card">
+        <div class="dialog-heading">
+          <div>
+            <span class="eyebrow">READING PREFERENCES</span>
+            <h2>阅读设置</h2>
+          </div>
+          <button class="dialog-close" value="close" type="submit" aria-label="关闭">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M6 6l12 12M18 6 6 18"></path>
+            </svg>
+          </button>
+        </div>
+
+        <section class="appearance-settings">
+          <span class="settings-section-title">外观</span>
+          <label class="field-group">
+            <span>应用名称</span>
+            <input id="settingAppName" type="text" maxlength="24" value="书架" />
+          </label>
+          <div class="appearance-grid">
+            <label class="field-group">
+              <span>界面字体</span>
+              <select id="settingFontFamily">
+                <option value="system">系统字体</option>
+                <option value="serif">宋体 / 衬线</option>
+                <option value="mono">等宽字体</option>
+              </select>
+            </label>
+            <label class="field-group">
+              <span>字体大小 <output id="settingFontSizeValue">18 px</output></span>
+              <input id="settingFontSize" type="range" min="14" max="20" step="1" value="18" />
+            </label>
+          </div>
+          <label class="field-group">
+            <span>侧边栏展开宽度 <output id="settingSidebarWidthValue">260 px</output></span>
+            <input id="settingSidebarWidth" type="range" min="210" max="360" step="10" value="260" />
+          </label>
+          <label class="settings-toggle-row">
+            <span>
+              自动刷新
+              <small>每 30 秒检查漫画库变化</small>
+            </span>
+            <input id="settingAutoRefresh" type="checkbox" checked />
+          </label>
+        </section>
+
+        <label class="field-group">
+          <span>默认阅读模式</span>
+          <select id="settingMode">
+            <option value="single">单页阅读</option>
+            <option value="double">双页阅读</option>
+            <option value="vertical">上下连续滚动</option>
+            <option value="horizontal">水平连续滚动</option>
+          </select>
+          <small>打开下一本漫画时使用的模式。</small>
+        </label>
+
+        <label class="field-group">
+          <span>翻页方向</span>
+          <select id="settingDirection">
+            <option value="rtl">右开（日式漫画）</option>
+            <option value="ltr">左开（欧美漫画）</option>
+          </select>
+        </label>
+
+        <label class="field-group">
+          <span>页面适配</span>
+          <select id="settingFit">
+            <option value="original">原始大小</option>
+            <option value="width">适配宽度</option>
+            <option value="height">适配高度</option>
+            <option value="screen">适配屏幕</option>
+          </select>
+        </label>
+
+        <label class="field-group">
+          <span>阅读背景</span>
+          <select id="settingTheme">
+            <option value="ink">沉浸黑</option>
+            <option value="paper">柔和白</option>
+            <option value="sepia">暖纸色</option>
+          </select>
+        </label>
+
+        <div class="dialog-note">
+          <strong>快捷操作</strong>
+          <p>← → 翻页 · Space 下一页 · Shift + Space 上一页 · F 全屏 · T 页面列表</p>
+        </div>
+      </form>
+    </dialog>
+
+    <dialog class="settings-dialog metadata-dialog" id="metadataDialog">
+      <form class="settings-card metadata-card" id="metadataForm">
+        <div class="dialog-heading">
+          <div>
+            <span class="eyebrow">COMIC INFORMATION</span>
+            <h2>漫画信息</h2>
+          </div>
+          <button class="dialog-close" id="closeMetadataButton" type="button" aria-label="关闭">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M6 6l12 12M18 6 6 18"></path>
+            </svg>
+          </button>
+        </div>
+
+        <p class="metadata-source-path" id="metadataSourcePath"></p>
+
+        <section class="cover-customizer">
+          <div class="cover-customizer-preview">
+            <img id="metadataCoverPreview" alt="封面预览" />
+          </div>
+          <div class="cover-customizer-controls">
+            <label class="field-group">
+              <span>封面来源</span>
+              <select id="metadataCoverMode">
+                <option value="default">使用漫画第一页</option>
+                <option value="local">上传本地图片</option>
+                <option value="url">使用图片 URL</option>
+              </select>
+            </label>
+            <label class="field-group cover-local-field" id="coverLocalField" hidden>
+              <span>本地图片</span>
+              <input id="metadataCoverFile" type="file" accept="image/png,image/jpeg,image/webp,image/gif,image/avif" />
+              <small>最大 10 MB，保存在应用数据卷中。</small>
+            </label>
+            <label class="field-group cover-url-field" id="coverUrlField" hidden>
+              <span>图片 URL</span>
+              <input id="metadataCoverUrl" type="url" maxlength="1000" placeholder="https://example.com/cover.jpg" />
+            </label>
+          </div>
+        </section>
+
+        <div class="metadata-grid">
+          <label class="field-group">
+            <span>原标题</span>
+            <input id="metadataOriginalTitle" type="text" maxlength="200" placeholder="可选，默认不显示" />
+          </label>
+          <label class="field-group">
+            <span>显示标题</span>
+            <input id="metadataTitle" type="text" maxlength="160" placeholder="留空则使用文件夹或文件名" />
+          </label>
+          <label class="field-group">
+            <span>作者</span>
+            <input id="metadataAuthor" type="text" maxlength="200" list="knownAuthors" placeholder="作者或社团名" />
+          </label>
+          <label class="field-group">
+            <span>类型</span>
+            <select id="metadataContentType">
+              <option value="">未设置</option>
+              <option value="manga">日漫 · Manga</option>
+              <option value="manhua">国漫 · Manhua</option>
+              <option value="manhwa">韩漫 · Manhwa</option>
+              <option value="comic">欧美漫画 · Comic</option>
+              <option value="webtoon">条漫 · Webtoon</option>
+              <option value="doujinshi">同人志 · Doujinshi</option>
+              <option value="artbook">画集 · Artbook</option>
+              <option value="novel">轻小说 · Light Novel</option>
+              <option value="other">其他 · Other</option>
+            </select>
+          </label>
+          <label class="field-group">
+            <span>年龄分级</span>
+            <select id="metadataAgeRating">
+              <option value="">未设置</option>
+              <option value="all">全年龄 · All Ages</option>
+              <option value="teen">青少年 · Teen</option>
+              <option value="mature">成熟内容 · Mature</option>
+              <option value="explicit">成人内容 · Explicit</option>
+              <option value="unknown">未分级 · Unknown</option>
+            </select>
+          </label>
+          <label class="field-group">
+            <span>语言</span>
+            <select id="metadataLanguage">
+              <option value="">未设置</option>
+              <option value="zh">中文</option>
+              <option value="ja">日文</option>
+              <option value="en">英文</option>
+              <option value="ko">韩文</option>
+              <option value="other">其他</option>
+            </select>
+          </label>
+          <label class="field-group">
+            <span>发布日期</span>
+            <input id="metadataReleaseDate" type="date" />
+          </label>
+          <label class="field-group">
+            <span>状态</span>
+            <select id="metadataStatus">
+              <option value="">未设置</option>
+              <option value="unknown">未知</option>
+              <option value="ongoing">连载中</option>
+              <option value="completed">已完结</option>
+              <option value="hiatus">休刊</option>
+              <option value="cancelled">已取消</option>
+            </select>
+          </label>
+        </div>
+
+        <label class="field-group">
+          <span>标签</span>
+          <input
+            id="metadataTags"
+            type="text"
+            maxlength="1600"
+            list="knownTags"
+            placeholder="用逗号分隔，例如：科幻，冒险，全彩"
+          />
+          <small>标签、作者和简介都会参与书架搜索。</small>
+        </label>
+
+        <label class="field-group">
+          <span>简介</span>
+          <textarea
+            id="metadataDescription"
+            maxlength="5000"
+            rows="5"
+            placeholder="写下故事简介、阅读备注或其他信息…"
+          ></textarea>
+        </label>
+
+        <section class="metadata-shelves-section" aria-labelledby="metadataShelvesTitle">
+          <div class="metadata-links-heading">
+            <div>
+              <strong id="metadataShelvesTitle">所属书架</strong>
+              <small>一个系列可以同时加入多个自定义书架。</small>
+            </div>
+          </div>
+          <div class="metadata-shelf-list" id="metadataShelfList"></div>
+        </section>
+
+        <section class="metadata-links-section" aria-labelledby="metadataLinksTitle">
+          <div class="metadata-links-heading">
+            <div>
+              <strong id="metadataLinksTitle">外网来源</strong>
+              <small>可添加 E-Hentai、Hitomi 或其他 http/https 链接。</small>
+            </div>
+            <button class="secondary-button" id="addMetadataLinkButton" type="button">添加网址</button>
+          </div>
+          <div class="metadata-link-list" id="metadataLinkList"></div>
+        </section>
+
+        <p class="form-error" id="metadataFormError" role="alert" hidden></p>
+
+        <div class="dialog-actions">
+          <button class="danger-button" id="resetMetadataButton" type="button">恢复原始信息</button>
+          <span class="dialog-action-spacer"></span>
+          <button class="secondary-button" id="cancelMetadataButton" type="button">取消</button>
+          <button class="primary-button" id="saveMetadataButton" type="submit">保存信息</button>
+        </div>
+      </form>
+    </dialog>
+
+    <dialog class="settings-dialog shelf-dialog" id="shelfDialog">
+      <form class="settings-card" id="shelfForm">
+        <div class="dialog-heading">
+          <div>
+            <span class="eyebrow">CUSTOM BOOKSHELF</span>
+            <h2 id="shelfDialogTitle">新建书架</h2>
+          </div>
+          <button class="dialog-close" id="closeShelfDialogButton" type="button" aria-label="关闭">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M6 6l12 12M18 6 6 18"></path>
+            </svg>
+          </button>
+        </div>
+
+        <label class="field-group">
+          <span>书架名称</span>
+          <input id="shelfName" type="text" maxlength="80" placeholder="例如：睡前漫画" />
+        </label>
+        <label class="field-group">
+          <span>书架简介</span>
+          <textarea id="shelfDescription" maxlength="500" rows="3" placeholder="可选"></textarea>
+        </label>
+
+        <div class="shelf-series-heading">
+          <strong>选择系列</strong>
+          <span>创建后也可以继续调整</span>
+        </div>
+        <div class="shelf-series-list" id="shelfSeriesList"></div>
+
+        <p class="form-error" id="shelfFormError" role="alert" hidden></p>
+        <div class="dialog-actions">
+          <button class="danger-button" id="deleteShelfButton" type="button" hidden>删除书架</button>
+          <span class="dialog-action-spacer"></span>
+          <button class="secondary-button" id="cancelShelfButton" type="button">取消</button>
+          <button class="primary-button" id="saveShelfButton" type="submit">保存书架</button>
+        </div>
+      </form>
+    </dialog>
+
+    <section class="auth-gate" id="authGate" hidden>
+      <form class="auth-card" id="authForm">
+        <span class="auth-brand-mark" aria-hidden="true">书</span>
+        <span class="eyebrow" id="authKicker">WELCOME BACK</span>
+        <h1 id="authTitle">登录书架</h1>
+        <p id="authDescription">请输入账号和密码继续阅读。</p>
+        <label class="field-group">
+          <span>用户名</span>
+          <input id="authUsername" type="text" minlength="3" maxlength="32" autocomplete="username" value="admin" required />
+        </label>
+        <label class="field-group" id="authDisplayNameField" hidden>
+          <span>显示名称</span>
+          <input id="authDisplayName" type="text" maxlength="40" autocomplete="name" placeholder="例如：管理员" />
+        </label>
+        <label class="field-group">
+          <span>密码</span>
+          <input id="authPassword" type="password" minlength="8" maxlength="128" autocomplete="current-password" required />
+        </label>
+        <p class="form-error" id="authError" role="alert" hidden></p>
+        <button class="primary-button auth-submit-button" id="authSubmitButton" type="submit">登录</button>
+        <small class="auth-footnote" id="authFootnote">账号数据保存在应用数据目录中。</small>
+      </form>
+    </section>
+
+    <dialog class="settings-dialog user-admin-dialog" id="userAdminDialog">
+      <div class="settings-card user-admin-card">
+        <div class="dialog-heading">
+          <div>
+            <span class="eyebrow">ACCESS CONTROL</span>
+            <h2>用户与用户组</h2>
+          </div>
+          <button class="dialog-close" id="closeUserAdminButton" type="button" aria-label="关闭">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"></path></svg>
+          </button>
+        </div>
+        <div class="user-admin-tabs">
+          <button class="is-active" id="groupsAdminTab" type="button">用户组</button>
+          <button id="usersAdminTab" type="button">用户</button>
+        </div>
+        <section class="user-admin-panel" id="groupsAdminPanel">
+          <div class="user-admin-panel-heading">
+            <div>
+              <strong>用户组权限</strong>
+              <small>用户组决定成员可以阅读和下载哪些漫画。</small>
+            </div>
+            <button class="secondary-button" id="newGroupButton" type="button">新建用户组</button>
+          </div>
+          <div class="user-admin-list" id="groupAdminList"></div>
+        </section>
+        <section class="user-admin-panel" id="usersAdminPanel" hidden>
+          <div class="user-admin-panel-heading">
+            <div>
+              <strong>用户账号</strong>
+              <small>每个用户拥有独立的阅读进度与收藏。</small>
+            </div>
+            <button class="secondary-button" id="newUserButton" type="button">新建用户</button>
+          </div>
+          <div class="user-admin-list" id="userAdminList"></div>
+        </section>
+      </div>
+    </dialog>
+
+    <dialog class="settings-dialog group-editor-dialog" id="groupEditorDialog">
+      <form class="settings-card" id="groupEditorForm">
+        <div class="dialog-heading">
+          <div>
+            <span class="eyebrow">READER GROUP</span>
+            <h2 id="groupEditorTitle">新建用户组</h2>
+          </div>
+          <button class="dialog-close" id="closeGroupEditorButton" type="button" aria-label="关闭">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"></path></svg>
+          </button>
+        </div>
+        <label class="field-group">
+          <span>用户组名称</span>
+          <input id="groupEditName" type="text" maxlength="40" required />
+        </label>
+        <label class="field-group">
+          <span>说明</span>
+          <textarea id="groupEditDescription" maxlength="200" rows="3"></textarea>
+        </label>
+        <label class="settings-toggle-row">
+          <span>
+            允许访问全部漫画
+            <small>关闭后，只能访问下方勾选的漫画。</small>
+          </span>
+          <input id="groupEditAllAccess" type="checkbox" />
+        </label>
+        <div class="group-series-editor" id="groupSeriesEditor">
+          <div class="metadata-links-heading">
+            <div>
+              <strong>可访问漫画</strong>
+              <small>管理员始终拥有全部访问权限。</small>
+            </div>
+          </div>
+          <div class="group-series-list" id="groupSeriesList"></div>
+        </div>
+        <p class="form-error" id="groupEditorError" role="alert" hidden></p>
+        <div class="dialog-actions">
+          <button class="danger-button" id="deleteGroupButton" type="button" hidden>删除用户组</button>
+          <span class="dialog-action-spacer"></span>
+          <button class="secondary-button" id="cancelGroupEditorButton" type="button">取消</button>
+          <button class="primary-button" id="saveGroupButton" type="submit">保存用户组</button>
+        </div>
+      </form>
+    </dialog>
+
+    <dialog class="settings-dialog user-editor-dialog" id="userEditorDialog">
+      <form class="settings-card" id="userEditorForm">
+        <div class="dialog-heading">
+          <div>
+            <span class="eyebrow">READER ACCOUNT</span>
+            <h2 id="userEditorTitle">新建用户</h2>
+          </div>
+          <button class="dialog-close" id="closeUserEditorButton" type="button" aria-label="关闭">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"></path></svg>
+          </button>
+        </div>
+        <div class="metadata-grid">
+          <label class="field-group">
+            <span>用户名</span>
+            <input id="userEditUsername" type="text" minlength="3" maxlength="32" required />
+          </label>
+          <label class="field-group">
+            <span>显示名称</span>
+            <input id="userEditDisplayName" type="text" maxlength="40" />
+          </label>
+        </div>
+        <label class="field-group">
+          <span id="userEditPasswordLabel">初始密码</span>
+          <input id="userEditPassword" type="password" minlength="8" maxlength="128" autocomplete="new-password" />
+          <small id="userEditPasswordHint">至少 8 个字符。</small>
+        </label>
+        <label class="settings-toggle-row">
+          <span>
+            管理员权限
+            <small>管理员可以管理用户、用户组、漫画信息与全局书架。</small>
+          </span>
+          <input id="userEditIsAdmin" type="checkbox" />
+        </label>
+        <div class="group-series-editor">
+          <div class="metadata-links-heading">
+            <div>
+              <strong>所属用户组</strong>
+              <small>一个用户可以同时属于多个用户组。</small>
+            </div>
+          </div>
+          <div class="group-series-list" id="userGroupList"></div>
+        </div>
+        <p class="form-error" id="userEditorError" role="alert" hidden></p>
+        <div class="dialog-actions">
+          <button class="danger-button" id="deleteUserButton" type="button" hidden>删除用户</button>
+          <span class="dialog-action-spacer"></span>
+          <button class="secondary-button" id="cancelUserEditorButton" type="button">取消</button>
+          <button class="primary-button" id="saveUserButton" type="submit">保存用户</button>
+        </div>
+      </form>
+    </dialog>
+
+    <datalist id="knownAuthors"></datalist>
+    <datalist id="knownTags"></datalist>
+
+    <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  </body>
+</html>
