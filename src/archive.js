@@ -1,5 +1,6 @@
 const fs = require("node:fs");
 const path = require("node:path");
+const { Readable, Transform } = require("node:stream");
 const zlib = require("node:zlib");
 
 const MAX_CENTRAL_DIRECTORY_BYTES = 64 * 1024 * 1024;
@@ -15,16 +16,28 @@ const ZIP_IMAGE_CONCURRENCY = Math.max(
 let activeZipImageReads = 0;
 const zipImageWaiters = [];
 
-async function withZipImageSlot(task) {
+async function acquireZipImageSlot() {
   while (activeZipImageReads >= ZIP_IMAGE_CONCURRENCY) {
     await new Promise((resolve) => zipImageWaiters.push(resolve));
   }
   activeZipImageReads += 1;
+  let released = false;
+  return () => {
+    if (released) {
+      return;
+    }
+    released = true;
+    activeZipImageReads -= 1;
+    zipImageWaiters.shift()?.();
+  };
+}
+
+async function withZipImageSlot(task) {
+  const release = await acquireZipImageSlot();
   try {
     return await task();
   } finally {
-    activeZipImageReads -= 1;
-    zipImageWaiters.shift()?.();
+    release();
   }
 }
 
@@ -126,6 +139,14 @@ function crc32(buffer) {
     value = CRC32_TABLE[(value ^ buffer[index]) & 0xff] ^ (value >>> 8);
   }
   return (value ^ 0xffffffff) >>> 0;
+}
+
+function updateCrc32(value, buffer) {
+  let crc = value;
+  for (let index = 0; index < buffer.length; index += 1) {
+    crc = CRC32_TABLE[(crc ^ buffer[index]) & 0xff] ^ (crc >>> 8);
+  }
+  return crc >>> 0;
 }
 
 function findEndOfCentralDirectory(tail) {
@@ -263,7 +284,7 @@ async function readZipIndex(filePath) {
   }
 }
 
-async function readZipEntry(filePath, entry, maxBytes, label) {
+function validateZipEntryLimits(entry, maxBytes, label) {
   if (entry.uncompressedSize > maxBytes) {
     throw new Error(`${label}超过 ${Math.round(maxBytes / 1024 / 1024)} MB`);
   }
@@ -276,7 +297,10 @@ async function readZipEntry(filePath, entry, maxBytes, label) {
   if (entry.compressedSize > maxBytes + MAX_DEFLATE_OVERHEAD_BYTES) {
     throw new Error(`${label}压缩数据过大`);
   }
+}
 
+async function inspectZipEntry(filePath, entry, maxBytes, label) {
+  validateZipEntryLimits(entry, maxBytes, label);
   const handle = await fs.promises.open(filePath, "r");
   try {
     const stat = await handle.stat();
@@ -295,6 +319,21 @@ async function readZipEntry(filePath, entry, maxBytes, label) {
     if (dataOffset + entry.compressedSize > stat.size) {
       throw new Error("ZIP 条目数据超出文件范围");
     }
+    return { handle, dataOffset };
+  } catch (error) {
+    await handle.close();
+    throw error;
+  }
+}
+
+async function readZipEntry(filePath, entry, maxBytes, label) {
+  const { handle, dataOffset } = await inspectZipEntry(
+    filePath,
+    entry,
+    maxBytes,
+    label,
+  );
+  try {
     const compressed = Buffer.alloc(entry.compressedSize);
     await readExact(handle, compressed, dataOffset, "条目数据");
 
@@ -324,6 +363,89 @@ async function readZipEntry(filePath, entry, maxBytes, label) {
   }
 }
 
+class ZipEntryVerifier extends Transform {
+  constructor(expectedSize, expectedCrc, label) {
+    super();
+    this.expectedSize = expectedSize;
+    this.expectedCrc = expectedCrc;
+    this.label = label;
+    this.size = 0;
+    this.crc = 0xffffffff;
+  }
+
+  _transform(chunk, encoding, callback) {
+    this.size += chunk.length;
+    if (this.size > this.expectedSize) {
+      callback(new Error(`ZIP ${this.label}大小校验失败`));
+      return;
+    }
+    this.crc = updateCrc32(this.crc, chunk);
+    callback(null, chunk);
+  }
+
+  _flush(callback) {
+    if (this.size !== this.expectedSize) {
+      callback(new Error(`ZIP ${this.label}大小校验失败`));
+      return;
+    }
+    if (((this.crc ^ 0xffffffff) >>> 0) !== this.expectedCrc) {
+      callback(new Error(`ZIP ${this.label} CRC 校验失败`));
+      return;
+    }
+    callback();
+  }
+}
+
+async function createZipImageStream(filePath, entry) {
+  const release = await acquireZipImageSlot();
+  try {
+    const { handle, dataOffset } = await inspectZipEntry(
+      filePath,
+      entry,
+      MAX_IMAGE_BYTES,
+      "图片",
+    );
+    await handle.close();
+
+    const fileStream =
+      entry.compressedSize === 0
+        ? Readable.from([])
+        : fs.createReadStream(filePath, {
+            start: dataOffset,
+            end: dataOffset + entry.compressedSize - 1,
+          });
+    const verifier = new ZipEntryVerifier(
+      entry.uncompressedSize,
+      entry.crc32,
+      "图片",
+    );
+    let decoder = null;
+    if (entry.method === 8) {
+      decoder = zlib.createInflateRaw({ maxOutputLength: MAX_IMAGE_BYTES });
+      fileStream.on("error", (error) => decoder.destroy(error));
+      decoder.on("error", (error) => verifier.destroy(error));
+      fileStream.pipe(decoder).pipe(verifier);
+    } else {
+      fileStream.on("error", (error) => verifier.destroy(error));
+      fileStream.pipe(verifier);
+    }
+    verifier.once("close", () => {
+      fileStream.destroy();
+      decoder?.destroy();
+      release();
+    });
+    return {
+      stream: verifier,
+      size: entry.uncompressedSize,
+      mime: imageMime(entry.name),
+      name: path.posix.basename(entry.name),
+    };
+  } catch (error) {
+    release();
+    throw error;
+  }
+}
+
 async function readZipImage(filePath, entry) {
   return withZipImageSlot(async () => {
     const result = await readZipEntry(
@@ -350,6 +472,7 @@ async function readZipText(filePath, entry) {
 }
 
 module.exports = {
+  createZipImageStream,
   imageMime,
   isArchive,
   isImage,

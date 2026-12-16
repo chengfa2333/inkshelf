@@ -5,6 +5,7 @@ const path = require("node:path");
 const { pipeline } = require("node:stream/promises");
 const { imageMime } = require("./archive");
 const { AuthStore, LoginRateLimiter } = require("./auth");
+const { sortCatalogItems } = require("./catalog-order");
 const { ComicLibrary } = require("./library");
 const { readMarkdownMetadata, writeSeriesMarkdown } = require("./markdown");
 const { MetadataStore } = require("./metadata");
@@ -17,14 +18,6 @@ const PUBLIC_DIR = path.join(__dirname, "..", "public");
 const MAX_JSON_BODY = 64 * 1024;
 const MAX_COVER_BYTES = 10 * 1024 * 1024;
 const MAX_COVER_JSON_BODY = 15 * 1024 * 1024;
-const NAME_COLLATOR = new Intl.Collator("zh-CN-u-co-pinyin", {
-  numeric: true,
-  sensitivity: "base",
-});
-
-function sortTitleFor(item) {
-  return String(item?.sortTitle || "").trim() || String(item?.title || "");
-}
 const CONTENT_TYPE_LABELS = {
   manga: "日漫",
   manhua: "国漫",
@@ -828,34 +821,7 @@ function createApp(config) {
           ageRating === "__unset__" ? !item.ageRating : item.ageRating === ageRating,
         );
       }
-      if (sort === "author") {
-        series.sort((left, right) => {
-          const leftAuthor = String(left.author || "").trim();
-          const rightAuthor = String(right.author || "").trim();
-          if (leftAuthor && !rightAuthor) return -1;
-          if (!leftAuthor && rightAuthor) return 1;
-          return (
-            NAME_COLLATOR.compare(leftAuthor, rightAuthor) ||
-            NAME_COLLATOR.compare(sortTitleFor(left), sortTitleFor(right))
-          );
-        });
-      } else if (sort === "name") {
-        series.sort((left, right) =>
-          NAME_COLLATOR.compare(sortTitleFor(left), sortTitleFor(right)),
-        );
-      } else if (sort === "updated") {
-        series.sort(
-          (left, right) =>
-            Date.parse(right.updatedAt || 0) - Date.parse(left.updatedAt || 0),
-        );
-      } else {
-        series.sort((left, right) =>
-          sortTitleFor(left).localeCompare(sortTitleFor(right), "zh-CN", {
-            numeric: true,
-            sensitivity: "base",
-          }),
-        );
-      }
+      sortCatalogItems(series, sort);
       sendJson(response, 200, {
         series,
         shelves: filterShelvesForRequest(shelfStore.list(), request),
@@ -905,34 +871,7 @@ function createApp(config) {
           ageRating === "__unset__" ? !comic.ageRating : comic.ageRating === ageRating,
         );
       }
-      if (sort === "author") {
-        comics.sort((left, right) => {
-          const leftAuthor = String(left.author || "").trim();
-          const rightAuthor = String(right.author || "").trim();
-          if (leftAuthor && !rightAuthor) return -1;
-          if (!leftAuthor && rightAuthor) return 1;
-          return (
-            NAME_COLLATOR.compare(leftAuthor, rightAuthor) ||
-            NAME_COLLATOR.compare(sortTitleFor(left), sortTitleFor(right))
-          );
-        });
-      } else if (sort === "name") {
-        comics.sort((left, right) =>
-          NAME_COLLATOR.compare(sortTitleFor(left), sortTitleFor(right)),
-        );
-      } else if (sort === "updated") {
-        comics.sort(
-          (left, right) =>
-            Date.parse(right.updatedAt || 0) - Date.parse(left.updatedAt || 0),
-        );
-      } else {
-        comics.sort((left, right) =>
-          sortTitleFor(left).localeCompare(sortTitleFor(right), "zh-CN", {
-            numeric: true,
-            sensitivity: "base",
-          }),
-        );
-      }
+      sortCatalogItems(comics, sort);
       sendJson(response, 200, {
         comics,
         scannedAt: library.lastScannedAt,
@@ -1484,13 +1423,17 @@ function createApp(config) {
 
     response.writeHead(200, {
       "Content-Type": page.mime,
-      "Content-Length": page.filePath ? page.size : page.data.length,
+      "Content-Length": page.filePath || page.stream ? page.size : page.data.length,
       "Cache-Control": "private, max-age=300",
       ETag: etag,
       "Content-Disposition": `inline; filename*=UTF-8''${encodeURIComponent(page.name)}`,
     });
     if (page.filePath) {
       await pipeline(fs.createReadStream(page.filePath), response);
+      return;
+    }
+    if (page.stream) {
+      await pipeline(page.stream, response);
       return;
     }
     response.end(page.data);

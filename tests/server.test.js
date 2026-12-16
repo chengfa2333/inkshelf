@@ -153,7 +153,7 @@ test("health endpoint is public", async () => {
   assert.equal(response.status, 200);
   const health = await response.json();
   assert.equal(health.status, "ok");
-  assert.equal(health.version, "2.14.0");
+  assert.equal(health.version, "2.15.0");
 });
 
 test("series detail source is rendered as a real external link", async () => {
@@ -550,11 +550,19 @@ test("web assets carry the expected security headers", async () => {
   const html = await response.text();
   assert.match(html, /书架/);
   assert.match(html, /id="readerFitSelect"/);
+  assert.match(html, /<script type="module" src="\/app\.js"><\/script>/);
 
   const jsResponse = await request("/app.js", { headers: authHeaders });
   assert.equal(jsResponse.status, 200);
   const jsText = await jsResponse.text();
   assert.match(jsText, /function updateReaderLayout\(/);
+
+  const apiModuleResponse = await request("/js/api-client.js", {
+    headers: authHeaders,
+  });
+  assert.equal(apiModuleResponse.status, 200);
+  assert.match(apiModuleResponse.headers.get("content-type"), /text\/javascript/);
+  assert.match(await apiModuleResponse.text(), /export function createApiClient/);
 
   const cssResponse = await request("/style.css", { headers: authHeaders });
   assert.equal(cssResponse.status, 200);

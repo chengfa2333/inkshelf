@@ -5,7 +5,7 @@ const {
   imageMime,
   isArchive,
   isImage,
-  readZipImage,
+  createZipImageStream,
   readZipIndex,
   readZipText,
 } = require("./archive");
@@ -581,7 +581,7 @@ class ComicLibrary {
     }
 
     const index = await this.archiveIndex(comic.absolutePath);
-    return readZipImage(comic.absolutePath, index.entries[pageIndex]);
+    return createZipImageStream(comic.absolutePath, index.entries[pageIndex]);
   }
 
   async cover(comic) {

@@ -4,7 +4,11 @@ const os = require("node:os");
 const path = require("node:path");
 const zlib = require("node:zlib");
 const { after, before, test } = require("node:test");
-const { readZipIndex, readZipText } = require("../src/archive");
+const {
+  createZipImageStream,
+  readZipIndex,
+  readZipText,
+} = require("../src/archive");
 
 let temporaryRoot;
 
@@ -124,4 +128,36 @@ test("AppleDouble archive entries are ignored", async () => {
   );
   const index = await readZipIndex(file);
   assert.equal(index.entries.length, 0);
+});
+
+test("streaming ZIP images validate and return the complete payload", async () => {
+  const file = path.join(temporaryRoot, "stream-image.cbz");
+  const payload = Buffer.from("streamed-image-bytes");
+  await fs.promises.writeFile(file, makeOneEntryZip("pages/001.jpg", payload));
+  const index = await readZipIndex(file);
+  const page = await createZipImageStream(file, index.entries[0]);
+  const chunks = [];
+  for await (const chunk of page.stream) {
+    chunks.push(chunk);
+  }
+  assert.deepEqual(Buffer.concat(chunks), payload);
+  assert.equal(page.size, payload.length);
+  assert.equal(page.mime, "image/jpeg");
+});
+
+test("streaming ZIP images fail when CRC is invalid", async () => {
+  const file = path.join(temporaryRoot, "stream-bad-crc.cbz");
+  await fs.promises.writeFile(
+    file,
+    makeOneEntryZip("pages/001.jpg", Buffer.from("bad-crc"), {
+      declaredCrc: 0,
+    }),
+  );
+  const index = await readZipIndex(file);
+  const page = await createZipImageStream(file, index.entries[0]);
+  await assert.rejects(async () => {
+    for await (const _chunk of page.stream) {
+      // Consume the stream so _flush performs the CRC check.
+    }
+  }, /CRC 校验失败/);
 });
