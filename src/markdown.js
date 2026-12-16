@@ -90,6 +90,10 @@ const KEY_ALIASES = {
   排序名称: "sortTitle",
   sorttitle: "sortTitle",
   "sort title": "sortTitle",
+  原作: "originalWork",
+  原作作品: "originalWork",
+  originalwork: "originalWork",
+  "original work": "originalWork",
   作者: "author",
   author: "author",
   标签: "tags",
@@ -157,6 +161,9 @@ function parseFrontmatter(lines) {
     sortTitle: String(result.sortTitle || "")
       .trim()
       .replace(/^["']|["']$/g, ""),
+    originalWork: String(result.originalWork || "")
+      .trim()
+      .replace(/^["']|["']$/g, ""),
     author: String(result.author || "").trim().replace(/^["']|["']$/g, ""),
     tags: parseList(result.tags),
     description: String(result.description || "").trim().replace(/^["']|["']$/g, ""),
@@ -183,6 +190,7 @@ function parseMarkdown(text) {
     title: frontmatter.title || "",
     originalTitle: frontmatter.originalTitle || "",
     sortTitle: frontmatter.sortTitle || "",
+    originalWork: frontmatter.originalWork || "",
     author: frontmatter.author || "",
     tags: frontmatter.tags || [],
     description: frontmatter.description || "",
@@ -223,6 +231,8 @@ function parseMarkdown(text) {
         result.originalTitle = value;
       } else if (key === "sortTitle" && !result.sortTitle) {
         result.sortTitle = value;
+      } else if (key === "originalWork" && !result.originalWork) {
+        result.originalWork = value;
       } else if (key === "author" && !result.author) {
         result.author = value;
       } else if (key === "tags" && result.tags.length === 0) {
@@ -263,6 +273,7 @@ function readMarkdownMetadata(filePath) {
       title: "",
       originalTitle: "",
       sortTitle: "",
+      originalWork: "",
       author: "",
       tags: [],
       description: "",
@@ -287,6 +298,7 @@ function readMarkdownMetadata(filePath) {
       title: "",
       originalTitle: "",
       sortTitle: "",
+      originalWork: "",
       author: "",
       tags: [],
       description: "",
@@ -306,6 +318,7 @@ function serializeMarkdown(metadata, fallbackTitle = "") {
     `title: ${JSON.stringify(title)}`,
     `originalTitle: ${JSON.stringify(metadata.originalTitle || "")}`,
     `sortTitle: ${JSON.stringify(metadata.sortTitle || "")}`,
+    `originalWork: ${JSON.stringify(metadata.originalWork || "")}`,
     `author: ${JSON.stringify(metadata.author || "")}`,
     `tags: [${(metadata.tags || []).map((tag) => JSON.stringify(tag.name)).join(", ")}]`,
     `type: ${metadata.contentType || ""}`,

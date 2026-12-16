@@ -329,6 +329,7 @@
 
                   <dl class="series-facts" id="seriesFactsSection">
                     <div><dt>作者</dt><dd id="seriesDetailAuthor">未知</dd></div>
+                    <div id="seriesDetailOriginalWorkRow" hidden><dt>原作</dt><dd id="seriesDetailOriginalWork"></dd></div>
                     <div><dt>状态</dt><dd id="seriesDetailStatus">未设置</dd></div>
                     <div><dt>类型</dt><dd id="seriesDetailType">未设置</dd></div>
                     <div><dt>出版日期</dt><dd id="seriesDetailReleaseDate">未设置</dd></div>
@@ -756,6 +757,10 @@
           <label class="field-group">
             <span>作者</span>
             <input id="metadataAuthor" type="text" maxlength="200" list="knownAuthors" placeholder="作者或社团名" />
+          </label>
+          <label class="field-group" id="metadataOriginalWorkField" hidden>
+            <span>原作</span>
+            <input id="metadataOriginalWork" type="text" maxlength="200" placeholder="同人志所基于的原作作品" />
           </label>
           <label class="field-group">
             <span>类型</span>

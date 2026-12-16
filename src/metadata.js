@@ -26,6 +26,7 @@ function emptyMetadata() {
     title: "",
     originalTitle: "",
     sortTitle: "",
+    originalWork: "",
     author: "",
     contentType: "",
     ageRating: "",
@@ -257,6 +258,8 @@ class MetadataStore {
       originalTitle:
         typeof stored.originalTitle === "string" ? stored.originalTitle : "",
       sortTitle: typeof stored.sortTitle === "string" ? stored.sortTitle : "",
+      originalWork:
+        typeof stored.originalWork === "string" ? stored.originalWork : "",
       author: typeof stored.author === "string" ? stored.author : "",
       contentType:
         typeof stored.contentType === "string" && CONTENT_TYPES.has(stored.contentType)
@@ -329,6 +332,7 @@ class MetadataStore {
       originalTitle:
         stored.originalTitle || embedded.originalTitle || "",
       sortTitle: stored.sortTitle || embedded.sortTitle || "",
+      originalWork: stored.originalWork || embedded.originalWork || "",
       author: stored.author || embedded.author || "",
       description: stored.description || embedded.description || "",
       contentType: stored.contentType || embedded.contentType || "",
@@ -357,6 +361,7 @@ class MetadataStore {
       title: textValue(input.title, "标题", 160),
       originalTitle: textValue(input.originalTitle, "原标题", 200),
       sortTitle: textValue(input.sortTitle, "排序标题", 160),
+      originalWork: textValue(input.originalWork, "原作", 200),
       author: textValue(input.author, "作者", 200),
       contentType: choiceValue(input.contentType, "类型", CONTENT_TYPES),
       ageRating: choiceValue(input.ageRating, "年龄分级", AGE_RATINGS),

@@ -153,7 +153,7 @@ test("health endpoint is public", async () => {
   assert.equal(response.status, 200);
   const health = await response.json();
   assert.equal(health.status, "ok");
-  assert.equal(health.version, "2.16.0");
+  assert.equal(health.version, "2.17.0");
   assert.equal(health.revision, "dev");
 });
 
@@ -166,6 +166,7 @@ test("series detail source is rendered as a real external link", async () => {
   assert.match(page, /<option value="name">按名称<\/option>/);
   assert.match(page, /<option value="author">按作者<\/option>/);
   assert.match(page, /id="metadataSortTitle"/);
+  assert.match(page, /id="metadataOriginalWorkField" hidden/);
   assert.match(page, /id="appVersionLabel"/);
   assert.match(page, /id="checkUpdateButton"/);
   const script = await fs.promises.readFile(
@@ -181,6 +182,8 @@ test("series detail source is rendered as a real external link", async () => {
   assert.match(script, /async function loadAppVersion\(/);
   assert.match(script, /async function checkForUpdates\(/);
   assert.match(script, /apiJson\("\/api\/update\/check"\)/);
+  assert.match(script, /ui\.metadataContentType\.value !== "doujinshi"/);
+  assert.match(script, /originalWork: ui\.metadataOriginalWork\.value/);
 });
 
 test("library API requires configured authentication", async () => {
@@ -380,6 +383,7 @@ test("comic metadata supports editable fields, links and search", async () => {
     title: "自定义标题",
     originalTitle: "Original Title",
     sortTitle: "0000 排序标题",
+    originalWork: "原作作品",
     author: "测试社团",
     contentType: "manga",
     ageRating: "explicit",
@@ -408,6 +412,7 @@ test("comic metadata supports editable fields, links and search", async () => {
   assert.equal(updated.series.title, "自定义标题");
   assert.equal(updated.series.originalTitle, "Original Title");
   assert.equal(updated.series.sortTitle, "0000 排序标题");
+  assert.equal(updated.series.originalWork, "原作作品");
   assert.equal(updated.series.author, "测试社团");
   assert.equal(updated.series.contentType, "manga");
   assert.equal(updated.series.ageRating, "explicit");
@@ -422,6 +427,7 @@ test("comic metadata supports editable fields, links and search", async () => {
   assert.match(syncedMarkdown, /language: zh/);
   assert.match(syncedMarkdown, /releaseDate: 2026-12-14/);
   assert.match(syncedMarkdown, /sortTitle: "0000 排序标题"/);
+  assert.match(syncedMarkdown, /originalWork: "原作作品"/);
   assert.match(syncedMarkdown, /status: ongoing/);
   assert.equal(updated.series.tags[0].name, "科幻");
   assert.equal(updated.series.links[0].label, "E-Hentai");
@@ -433,6 +439,14 @@ test("comic metadata supports editable fields, links and search", async () => {
   const sortTitleResult = await sortTitleSearch.json();
   assert.equal(sortTitleResult.series.length, 1);
   assert.equal(sortTitleResult.series[0].id, comic.id);
+
+  const originalWorkSearch = await request(
+    `/api/series?q=${encodeURIComponent("原作作品")}`,
+    { headers: authHeaders },
+  );
+  const originalWorkResult = await originalWorkSearch.json();
+  assert.equal(originalWorkResult.series.length, 1);
+  assert.equal(originalWorkResult.series[0].id, comic.id);
 
   const nameSorted = await (
     await request("/api/series?sort=name", { headers: authHeaders })

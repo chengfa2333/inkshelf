@@ -138,6 +138,8 @@ import { createApiClient } from "./js/api-client.js";
     seriesKicker: element("seriesKicker"),
     seriesDetailTitle: element("seriesDetailTitle"),
     seriesOriginalTitle: element("seriesOriginalTitle"),
+    seriesDetailOriginalWorkRow: element("seriesDetailOriginalWorkRow"),
+    seriesDetailOriginalWork: element("seriesDetailOriginalWork"),
     seriesDetailAuthor: element("seriesDetailAuthor"),
     seriesDetailType: element("seriesDetailType"),
     seriesDetailRating: element("seriesDetailRating"),
@@ -246,6 +248,8 @@ import { createApiClient } from "./js/api-client.js";
     metadataOriginalTitle: element("metadataOriginalTitle"),
     metadataSortTitle: element("metadataSortTitle"),
     metadataAuthor: element("metadataAuthor"),
+    metadataOriginalWorkField: element("metadataOriginalWorkField"),
+    metadataOriginalWork: element("metadataOriginalWork"),
     metadataTags: element("metadataTags"),
     metadataContentType: element("metadataContentType"),
     metadataAgeRating: element("metadataAgeRating"),
@@ -1026,6 +1030,7 @@ import { createApiClient } from "./js/api-client.js";
           comic.sourceTitle,
           comic.originalTitle,
           comic.sortTitle,
+          comic.originalWork,
           comic.author,
           contentTypeLabel(comic.contentType),
           ageRatingLabel(comic.ageRating),
@@ -1783,6 +1788,12 @@ import { createApiClient } from "./js/api-client.js";
       estimatedHours > 0 ? `~${estimatedHours.toFixed(1)} 小时` : "~0 小时";
     ui.seriesChaptersTab.classList.add("is-active");
     ui.seriesDetailAuthor.textContent = series.author || "未知";
+    const originalWork =
+      series.contentType === "doujinshi"
+        ? String(series.originalWork || "").trim()
+        : "";
+    ui.seriesDetailOriginalWork.textContent = originalWork;
+    ui.seriesDetailOriginalWorkRow.hidden = !originalWork;
     ui.seriesDetailType.textContent = contentTypeLabel(series.contentType) || "未设置";
     ui.seriesDetailRating.textContent =
       ageRatingLabel(series.ageRating) || "未设置";
@@ -3431,6 +3442,11 @@ import { createApiClient } from "./js/api-client.js";
     }
   }
 
+  function updateMetadataOriginalWorkField() {
+    ui.metadataOriginalWorkField.hidden =
+      ui.metadataContentType.value !== "doujinshi";
+  }
+
   function readCoverFile(file) {
     if (!file) {
       return;
@@ -3502,7 +3518,9 @@ import { createApiClient } from "./js/api-client.js";
     ui.metadataOriginalTitle.value = comic.originalTitle || "";
     ui.metadataSortTitle.value = comic.sortTitle || "";
     ui.metadataAuthor.value = comic.author || "";
+    ui.metadataOriginalWork.value = comic.originalWork || "";
     ui.metadataContentType.value = comic.contentType || "";
+    updateMetadataOriginalWorkField();
     ui.metadataAgeRating.value = comic.ageRating || "";
     ui.metadataLanguage.value = comic.language || "";
     ui.metadataReleaseDate.value = comic.releaseDate || "";
@@ -3554,6 +3572,7 @@ import { createApiClient } from "./js/api-client.js";
           ...cached,
           seriesTitle: updatedSeries.title,
           sortTitle: updatedSeries.sortTitle,
+          originalWork: updatedSeries.originalWork,
           author: updatedSeries.author,
           contentType: updatedSeries.contentType,
           ageRating: updatedSeries.ageRating,
@@ -3572,6 +3591,7 @@ import { createApiClient } from "./js/api-client.js";
         title: updatedSeries.title,
         originalTitle: updatedSeries.originalTitle,
         sortTitle: updatedSeries.sortTitle,
+        originalWork: updatedSeries.originalWork,
         seriesTitle: updatedSeries.title,
         sourceTitle: updatedSeries.sourceTitle,
         author: updatedSeries.author,
@@ -3624,6 +3644,7 @@ import { createApiClient } from "./js/api-client.js";
           title: ui.metadataTitle.value,
           originalTitle: ui.metadataOriginalTitle.value,
           sortTitle: ui.metadataSortTitle.value,
+          originalWork: ui.metadataOriginalWork.value,
           author: ui.metadataAuthor.value,
           contentType: ui.metadataContentType.value,
           ageRating: ui.metadataAgeRating.value,
@@ -4650,6 +4671,7 @@ import { createApiClient } from "./js/api-client.js";
     });
 
     ui.metadataForm.addEventListener("submit", saveMetadata);
+    ui.metadataContentType.addEventListener("change", updateMetadataOriginalWorkField);
     ui.metadataCoverMode.addEventListener("change", updateCoverEditor);
     ui.metadataCoverFile.addEventListener("change", () => {
       readCoverFile(ui.metadataCoverFile.files?.[0]);
