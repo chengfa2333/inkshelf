@@ -3722,6 +3722,26 @@ body {
   text-decoration: none;
 }
 
+.series-source-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.28rem 0.72rem;
+  align-items: center;
+  white-space: normal;
+}
+
+.series-source-list.has-links {
+  padding-block: 0.08rem;
+}
+
+.series-source-link {
+  display: inline-block;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .series-source-link.is-link {
   color: var(--gold);
   cursor: pointer;

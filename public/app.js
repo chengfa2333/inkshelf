@@ -1802,27 +1802,24 @@ import { createApiClient } from "./js/api-client.js";
     ui.seriesDetailReleaseDate.textContent = series.releaseDate || "未设置";
     ui.seriesDetailStatus.textContent =
       statusLabel(series.status) || "未设置";
-    const sourceLink = linkList(series)[0];
-    if (sourceLink) {
-      const sourceLabel = sourceLink.label || "外部来源";
-      ui.seriesDetailSource.textContent = sourceLabel;
-      ui.seriesDetailSource.href = sourceLink.url;
-      ui.seriesDetailSource.target = "_blank";
-      ui.seriesDetailSource.rel = "noopener noreferrer";
-      ui.seriesDetailSource.title = `在外网新标签中打开：${sourceLink.url}`;
-      ui.seriesDetailSource.setAttribute(
-        "aria-label",
-        `打开外网来源：${sourceLabel}`,
-      );
-      ui.seriesDetailSource.classList.add("is-link");
+    const sourceLinks = linkList(series);
+    ui.seriesDetailSource.replaceChildren();
+    ui.seriesDetailSource.classList.toggle("has-links", sourceLinks.length > 0);
+    if (sourceLinks.length > 0) {
+      for (const sourceLink of sourceLinks) {
+        const sourceLabel = sourceLink.label || "外部来源";
+        const source = document.createElement("a");
+        source.className = "series-source-link is-link";
+        source.textContent = sourceLabel;
+        source.href = sourceLink.url;
+        source.target = "_blank";
+        source.rel = "noopener noreferrer";
+        source.title = `在外网新标签中打开：${sourceLink.url}`;
+        source.setAttribute("aria-label", `打开外网来源：${sourceLabel}`);
+        ui.seriesDetailSource.append(source);
+      }
     } else {
       ui.seriesDetailSource.textContent = "本地图源";
-      ui.seriesDetailSource.removeAttribute("href");
-      ui.seriesDetailSource.removeAttribute("target");
-      ui.seriesDetailSource.removeAttribute("rel");
-      ui.seriesDetailSource.removeAttribute("title");
-      ui.seriesDetailSource.removeAttribute("aria-label");
-      ui.seriesDetailSource.classList.remove("is-link");
     }
     ui.seriesDetailDescription.textContent =
       series.description || "暂无简介。";

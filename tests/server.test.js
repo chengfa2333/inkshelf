@@ -153,7 +153,7 @@ test("health endpoint is public", async () => {
   assert.equal(response.status, 200);
   const health = await response.json();
   assert.equal(health.status, "ok");
-  assert.equal(health.version, "2.17.0");
+  assert.equal(health.version, "2.18.0");
   assert.equal(health.revision, "dev");
 });
 
@@ -161,7 +161,7 @@ test("series detail source is rendered as a real external link", async () => {
   const page = await (await request("/", { headers: authHeaders })).text();
   assert.match(
     page,
-    /<a class="series-source-link" id="seriesDetailSource">本地图源<\/a>/,
+    /<div class="series-source-list" id="seriesDetailSource">本地图源<\/div>/,
   );
   assert.match(page, /<option value="name">按名称<\/option>/);
   assert.match(page, /<option value="author">按作者<\/option>/);
@@ -173,9 +173,11 @@ test("series detail source is rendered as a real external link", async () => {
     path.join(__dirname, "..", "public", "app.js"),
     "utf8",
   );
-  assert.match(script, /ui\.seriesDetailSource\.href = sourceLink\.url/);
-  assert.match(script, /ui\.seriesDetailSource\.target = "_blank"/);
-  assert.match(script, /ui\.seriesDetailSource\.rel = "noopener noreferrer"/);
+  assert.match(script, /ui\.seriesDetailSource\.replaceChildren\(\)/);
+  assert.match(script, /for \(const sourceLink of sourceLinks\)/);
+  assert.match(script, /source\.href = sourceLink\.url/);
+  assert.match(script, /source\.target = "_blank"/);
+  assert.match(script, /source\.rel = "noopener noreferrer"/);
   assert.match(script, /if \(mode === "name"\)/);
   assert.match(script, /if \(mode === "author"\)/);
   assert.match(script, /sortTitle: ui\.metadataSortTitle\.value/);
@@ -400,6 +402,10 @@ test("comic metadata supports editable fields, links and search", async () => {
         label: "E-Hentai",
         url: "https://e-hentai.org/g/000000/abcdef1234/",
       },
+      {
+        label: "Kemono",
+        url: "https://kemono.su/example/post/1",
+      },
     ],
   };
   const updateResponse = await request(`/api/series/${comic.id}/metadata`, {
@@ -431,6 +437,8 @@ test("comic metadata supports editable fields, links and search", async () => {
   assert.match(syncedMarkdown, /status: ongoing/);
   assert.equal(updated.series.tags[0].name, "科幻");
   assert.equal(updated.series.links[0].label, "E-Hentai");
+  assert.equal(updated.series.links[1].label, "Kemono");
+  assert.equal(updated.series.links.length, 2);
 
   const sortTitleSearch = await request(
     `/api/series?q=${encodeURIComponent("0000 排序标题")}`,

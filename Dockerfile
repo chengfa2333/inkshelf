@@ -1,6 +1,6 @@
 FROM node:22-alpine
 
-ARG APP_VERSION=2.17.0
+ARG APP_VERSION=2.18.0
 ARG APP_REVISION=local
 
 ENV NODE_ENV=production \
