@@ -663,7 +663,7 @@ function createApp(config) {
 
       if (request.method === "POST" && pathname === "/api/auth/logout") {
         if (token) {
-          authStore.revokeToken(token);
+          await authStore.revokeToken(token);
         }
         clearSessionCookie(response, request);
         sendJson(response, 200, { loggedOut: true });
@@ -708,13 +708,13 @@ function createApp(config) {
       }
       if (request.method === "POST" && pathname === "/api/groups") {
         const body = await readJson(request);
-        const group = authStore.createGroup(body, validSeriesIds());
+        const group = await authStore.createGroup(body, validSeriesIds());
         sendJson(response, 201, { group, groups: authStore.listGroups() });
         return;
       }
       if (request.method === "PUT" && groupMatch) {
         const body = await readJson(request);
-        const group = authStore.updateGroup(
+        const group = await authStore.updateGroup(
           groupMatch[1],
           body,
           validSeriesIds(),
@@ -723,7 +723,7 @@ function createApp(config) {
         return;
       }
       if (request.method === "DELETE" && groupMatch) {
-        authStore.deleteGroup(groupMatch[1]);
+        await authStore.deleteGroup(groupMatch[1]);
         sendJson(response, 200, {
           groups: authStore.listGroups(),
           users: authStore.listUsers(),
@@ -763,7 +763,7 @@ function createApp(config) {
         return;
       }
       if (request.method === "DELETE" && userMatch) {
-        authStore.deleteUser(userMatch[1], request.authUser.id);
+        await authStore.deleteUser(userMatch[1], request.authUser.id);
         sendJson(response, 200, { users: authStore.listUsers() });
         return;
       }
@@ -964,7 +964,7 @@ function createApp(config) {
       await library.ensureScanned();
       const body = await readJson(request);
       try {
-        const shelf = shelfStore.create(body, validSeriesIds());
+        const shelf = await shelfStore.create(body, validSeriesIds());
         sendJson(response, 201, { shelf, shelves: shelfStore.list() });
       } catch (error) {
         error.statusCode = 400;
@@ -978,7 +978,7 @@ function createApp(config) {
       await library.ensureScanned();
       const body = await readJson(request);
       try {
-        const shelves = shelfStore.setMembership(
+        const shelves = await shelfStore.setMembership(
           body.seriesId,
           body.shelfIds,
           validSeriesIds(),
@@ -997,7 +997,7 @@ function createApp(config) {
       await library.ensureScanned();
       const body = await readJson(request);
       try {
-        const shelf = shelfStore.update(shelfMatch[1], body, validSeriesIds());
+        const shelf = await shelfStore.update(shelfMatch[1], body, validSeriesIds());
         sendJson(response, 200, { shelf, shelves: shelfStore.list() });
       } catch (error) {
         error.statusCode = 400;
@@ -1009,7 +1009,7 @@ function createApp(config) {
     if (request.method === "DELETE" && shelfMatch) {
       requireAdmin(request);
       try {
-        const shelf = shelfStore.remove(shelfMatch[1]);
+        const shelf = await shelfStore.remove(shelfMatch[1]);
         sendJson(response, 200, { shelf, shelves: shelfStore.list() });
       } catch (error) {
         error.statusCode = 400;
@@ -1028,7 +1028,7 @@ function createApp(config) {
     if (request.method === "PUT" && pathname === "/api/progress") {
       const body = await readJson(request);
       requireOwnClient(request, body.clientId);
-      const progress = store.setProgress(
+      const progress = await store.setProgress(
         body.clientId,
         body.comicId,
         body.page,
@@ -1042,7 +1042,7 @@ function createApp(config) {
     if (request.method === "PUT" && pathname === "/api/favorite") {
       const body = await readJson(request);
       requireOwnClient(request, body.clientId);
-      const favorite = store.setFavorite(
+      const favorite = await store.setFavorite(
         body.clientId,
         body.comicId,
         Boolean(body.favorite),
@@ -1078,7 +1078,7 @@ function createApp(config) {
       const clientId = url.searchParams.get("clientId") || "";
       try {
         requireOwnClient(request, clientId);
-        const history = store.removeHistory(clientId, historyMatch[1]);
+        const history = await store.removeHistory(clientId, historyMatch[1]);
         sendJson(response, 200, { history });
       } catch (error) {
         error.statusCode = error.statusCode || 400;
@@ -1091,7 +1091,7 @@ function createApp(config) {
       const clientId = url.searchParams.get("clientId") || "";
       try {
         requireOwnClient(request, clientId);
-        const history = store.clearHistory(clientId);
+        const history = await store.clearHistory(clientId);
         sendJson(response, 200, { history });
       } catch (error) {
         error.statusCode = error.statusCode || 400;
@@ -1129,7 +1129,7 @@ function createApp(config) {
       let markdownSynced = false;
       let markdownError = "";
       try {
-        metadata = metadataStore.set(series.id, body);
+        metadata = await metadataStore.set(series.id, body);
         try {
           await writeSeriesMarkdown(series, metadata);
           markdownSynced = true;
@@ -1171,7 +1171,7 @@ function createApp(config) {
             .unlink(path.join(series.absolutePath, "ComicInfo.md"))
             .catch(() => {});
         }
-        metadata = metadataStore.remove(series.id);
+        metadata = await metadataStore.remove(series.id);
       } catch (error) {
         error.statusCode = error.statusCode || 400;
         throw error;
@@ -1198,7 +1198,7 @@ function createApp(config) {
       }
       const body = await readJson(request);
       try {
-        metadataStore.setChapter(series.id, chapter.id, body);
+        await metadataStore.setChapter(series.id, chapter.id, body);
         sendJson(response, 200, { series: decorateSeries(series) });
       } catch (error) {
         error.statusCode = 400;
@@ -1216,7 +1216,7 @@ function createApp(config) {
         sendJson(response, 404, { error: "章节不存在" });
         return;
       }
-      metadataStore.removeChapter(series.id, chapter.id);
+      await metadataStore.removeChapter(series.id, chapter.id);
       sendJson(response, 200, { series: decorateSeries(series) });
       return;
     }
@@ -1251,7 +1251,7 @@ function createApp(config) {
         } else if (mode !== "default") {
           throw new Error("封面模式无效");
         }
-        metadataStore.setCover(series.id, mode, coverValue);
+        await metadataStore.setCover(series.id, mode, coverValue);
         sendJson(response, 200, {
           series: decorateSeries(series),
         });
@@ -1517,7 +1517,16 @@ function createApp(config) {
   server.requestTimeout = 60_000;
   server.headersTimeout = 65_000;
 
-  return { server, library, store, metadataStore, shelfStore, authStore, config };
+  function flush() {
+    return Promise.all([
+      store.flush(),
+      metadataStore.flush(),
+      shelfStore.flush(),
+      authStore.flush(),
+    ]);
+  }
+
+  return { server, library, store, metadataStore, shelfStore, authStore, config, flush };
 }
 
 module.exports = { createApp };

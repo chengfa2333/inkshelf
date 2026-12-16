@@ -1,6 +1,7 @@
 const crypto = require("node:crypto");
 const fs = require("node:fs");
 const path = require("node:path");
+const { AtomicJsonWriter } = require("./atomic-json");
 
 const SHELF_ID_PATTERN = /^[a-f0-9]{16}$/;
 const SERIES_ID_PATTERN = /^[a-f0-9]{24}$/;
@@ -39,6 +40,7 @@ class ShelfStore {
   constructor(dataDir) {
     this.dataDir = dataDir;
     this.filePath = path.join(dataDir, "shelves.json");
+    this.writer = new AtomicJsonWriter(this.filePath);
     this.data = { version: 1, shelves: [] };
     this.load();
   }
@@ -62,9 +64,11 @@ class ShelfStore {
   }
 
   save() {
-    const temporaryPath = `${this.filePath}.${process.pid}.tmp`;
-    fs.writeFileSync(temporaryPath, JSON.stringify(this.data, null, 2));
-    fs.renameSync(temporaryPath, this.filePath);
+    return this.writer.write(this.data);
+  }
+
+  flush() {
+    return this.writer.flush();
   }
 
   list() {
@@ -89,7 +93,7 @@ class ShelfStore {
     }
   }
 
-  create(input, validSeriesIds) {
+  async create(input, validSeriesIds) {
     const name = textValue(input.name, "书架名称", 80, true);
     const description = textValue(input.description, "书架简介", 500);
     const seriesIds = normalizeSeriesIds(input.seriesIds).filter((id) =>
@@ -109,11 +113,11 @@ class ShelfStore {
       updatedAt: now,
     };
     this.data.shelves.push(shelf);
-    this.save();
+    await this.save();
     return shelf;
   }
 
-  update(id, input, validSeriesIds) {
+  async update(id, input, validSeriesIds) {
     if (!SHELF_ID_PATTERN.test(id || "")) {
       throw new Error("无效的书架标识");
     }
@@ -131,11 +135,11 @@ class ShelfStore {
       );
     }
     shelf.updatedAt = new Date().toISOString();
-    this.save();
+    await this.save();
     return { ...shelf, seriesIds: [...shelf.seriesIds] };
   }
 
-  remove(id) {
+  async remove(id) {
     if (!SHELF_ID_PATTERN.test(id || "")) {
       throw new Error("无效的书架标识");
     }
@@ -144,11 +148,11 @@ class ShelfStore {
       throw new Error("书架不存在");
     }
     const [removed] = this.data.shelves.splice(index, 1);
-    this.save();
+    await this.save();
     return removed;
   }
 
-  setMembership(seriesId, shelfIds, validSeriesIds) {
+  async setMembership(seriesId, shelfIds, validSeriesIds) {
     if (!SERIES_ID_PATTERN.test(seriesId || "") || !validSeriesIds.has(seriesId)) {
       throw new Error("系列不存在");
     }
@@ -166,7 +170,7 @@ class ShelfStore {
         shelf.updatedAt = new Date().toISOString();
       }
     }
-    this.save();
+    await this.save();
     return this.list();
   }
 }

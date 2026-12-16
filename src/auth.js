@@ -2,6 +2,7 @@ const crypto = require("node:crypto");
 const fs = require("node:fs");
 const path = require("node:path");
 const { promisify } = require("node:util");
+const { AtomicJsonWriter } = require("./atomic-json");
 
 const USERNAME_PATTERN = /^[A-Za-z0-9][A-Za-z0-9_.-]{2,31}$/;
 const ID_PATTERN = /^[a-f0-9]{16}$/;
@@ -81,6 +82,7 @@ class AuthStore {
   constructor(dataDir) {
     this.dataDir = dataDir;
     this.filePath = path.join(dataDir, "auth.json");
+    this.writer = new AtomicJsonWriter(this.filePath);
     this.data = { version: 1, users: [], groups: [], sessions: [] };
     this.dummyPasswordHash = hashPassword("inkshelf-invalid-password");
     this.writeQueue = Promise.resolve();
@@ -127,14 +129,18 @@ class AuthStore {
     );
     if (activeSessions.length !== this.data.sessions.length) {
       this.data.sessions = activeSessions;
-      this.save();
+      this.save().catch((error) => {
+        console.error(`Authentication data migration failed: ${error.message}`);
+      });
     }
   }
 
   save() {
-    const temporaryPath = `${this.filePath}.${process.pid}.tmp`;
-    fs.writeFileSync(temporaryPath, JSON.stringify(this.data, null, 2));
-    fs.renameSync(temporaryPath, this.filePath);
+    return this.writer.write(this.data);
+  }
+
+  flush() {
+    return this.writer.flush();
   }
 
   setupRequired() {
@@ -154,7 +160,7 @@ class AuthStore {
     };
   }
 
-  createSession(user) {
+  async createSession(user) {
     const token = crypto.randomBytes(32).toString("hex");
     const tokenHash = crypto.createHash("sha256").update(token).digest("hex");
     const expiresAt = new Date(Date.now() + SESSION_TTL_MS).toISOString();
@@ -165,7 +171,7 @@ class AuthStore {
       expiresAt,
     });
     this.data.sessions = this.data.sessions.slice(-500);
-    this.save();
+    await this.save();
     return { token, expiresAt };
   }
 
@@ -182,14 +188,16 @@ class AuthStore {
       this.data.sessions = this.data.sessions.filter(
         (item) => item.tokenHash !== tokenHash,
       );
-      this.save();
+      this.save().catch((error) => {
+        console.error(`Expired session cleanup failed: ${error.message}`);
+      });
       return null;
     }
     const user = this.data.users.find((item) => item.id === session.userId);
     return user ? publicUser(user) : null;
   }
 
-  revokeToken(token) {
+  async revokeToken(token) {
     if (typeof token !== "string") {
       return;
     }
@@ -197,7 +205,7 @@ class AuthStore {
     const next = this.data.sessions.filter((item) => item.tokenHash !== tokenHash);
     if (next.length !== this.data.sessions.length) {
       this.data.sessions = next;
-      this.save();
+      await this.save();
     }
   }
 
@@ -270,7 +278,7 @@ class AuthStore {
     };
     this.data.groups = [adminGroup, readerGroup];
     this.data.users = [user];
-    const session = this.createSession(user);
+    const session = await this.createSession(user);
     return { user: publicUser(user), session };
   }
 
@@ -288,7 +296,7 @@ class AuthStore {
     }
     return {
       user: publicUser(user),
-      session: this.createSession(user),
+      session: await this.createSession(user),
     };
   }
 
@@ -343,7 +351,7 @@ class AuthStore {
     };
   }
 
-  createGroup(input, validSeriesIds) {
+  async createGroup(input, validSeriesIds) {
     const now = new Date().toISOString();
     const normalized = this.normalizeGroup(input, validSeriesIds);
     const group = {
@@ -354,11 +362,11 @@ class AuthStore {
       updatedAt: now,
     };
     this.data.groups.push(group);
-    this.save();
+    await this.save();
     return { ...group, seriesIds: [...group.seriesIds] };
   }
 
-  updateGroup(id, input, validSeriesIds) {
+  async updateGroup(id, input, validSeriesIds) {
     const index = this.data.groups.findIndex((group) => group.id === id);
     if (index < 0) {
       fail("用户组不存在", 404);
@@ -370,11 +378,11 @@ class AuthStore {
       ...normalized,
       updatedAt: new Date().toISOString(),
     };
-    this.save();
+    await this.save();
     return { ...this.data.groups[index], seriesIds: [...this.data.groups[index].seriesIds] };
   }
 
-  deleteGroup(id) {
+  async deleteGroup(id) {
     const group = this.getGroup(id);
     if (!group) {
       fail("用户组不存在", 404);
@@ -386,7 +394,7 @@ class AuthStore {
     for (const user of this.data.users) {
       user.groupIds = user.groupIds.filter((groupId) => groupId !== id);
     }
-    this.save();
+    await this.save();
   }
 
   normalizeGroupIds(value) {
@@ -441,7 +449,7 @@ class AuthStore {
       updatedAt: now,
     };
     this.data.users.push(user);
-    this.save();
+    await this.save();
     return publicUser(user);
   }
 
@@ -504,11 +512,11 @@ class AuthStore {
         (session) => session.userId !== id || session.tokenHash === keepTokenHash,
       );
     }
-    this.save();
+    await this.save();
     return publicUser(updated);
   }
 
-  deleteUser(id, actorId) {
+  async deleteUser(id, actorId) {
     const user = this.getUser(id);
     if (!user) {
       fail("用户不存在", 404);
@@ -521,7 +529,7 @@ class AuthStore {
     }
     this.data.users = this.data.users.filter((item) => item.id !== id);
     this.data.sessions = this.data.sessions.filter((session) => session.userId !== id);
-    this.save();
+    await this.save();
   }
 
   allowedSeriesIds(user) {

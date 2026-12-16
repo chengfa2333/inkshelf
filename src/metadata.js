@@ -1,5 +1,6 @@
 const fs = require("node:fs");
 const path = require("node:path");
+const { AtomicJsonWriter } = require("./atomic-json");
 
 const COMIC_ID_PATTERN = /^[a-f0-9]{24}$/;
 const MAX_TAGS = 64;
@@ -207,6 +208,7 @@ class MetadataStore {
   constructor(dataDir) {
     this.filePath = path.join(dataDir, "metadata.json");
     this.dataDir = dataDir;
+    this.writer = new AtomicJsonWriter(this.filePath);
     this.data = { version: 1, comics: {}, chapterOverrides: {} };
     this.load();
   }
@@ -235,9 +237,11 @@ class MetadataStore {
   }
 
   save() {
-    const temporaryPath = `${this.filePath}.${process.pid}.tmp`;
-    fs.writeFileSync(temporaryPath, JSON.stringify(this.data, null, 2));
-    fs.renameSync(temporaryPath, this.filePath);
+    return this.writer.write(this.data);
+  }
+
+  flush() {
+    return this.writer.flush();
   }
 
   get(comicId) {
@@ -311,7 +315,9 @@ class MetadataStore {
     for (const chapter of series.chapters || []) {
       delete this.data.comics[chapter.id];
     }
-    this.save();
+    this.save().catch((error) => {
+      console.error(`Comic metadata migration failed: ${error.message}`);
+    });
     return this.get(series.id);
   }
 
@@ -342,7 +348,7 @@ class MetadataStore {
     };
   }
 
-  set(comicId, input) {
+  async set(comicId, input) {
     if (!COMIC_ID_PATTERN.test(comicId || "")) {
       throw new Error("无效的漫画标识");
     }
@@ -368,11 +374,11 @@ class MetadataStore {
       updatedAt: new Date().toISOString(),
     };
     this.data.comics[comicId] = metadata;
-    this.save();
+    await this.save();
     return metadata;
   }
 
-  setCover(comicId, mode, value = "") {
+  async setCover(comicId, mode, value = "") {
     if (!COMIC_ID_PATTERN.test(comicId || "")) {
       throw new Error("无效的漫画标识");
     }
@@ -387,7 +393,7 @@ class MetadataStore {
       updatedAt: new Date().toISOString(),
     };
     this.data.comics[comicId] = metadata;
-    this.save();
+    await this.save();
     return metadata;
   }
 
@@ -399,7 +405,7 @@ class MetadataStore {
     return overrides && typeof overrides === "object" ? overrides : {};
   }
 
-  setChapter(seriesId, chapterId, input) {
+  async setChapter(seriesId, chapterId, input) {
     if (!COMIC_ID_PATTERN.test(seriesId || "") || !COMIC_ID_PATTERN.test(chapterId || "")) {
       throw new Error("无效的章节标识");
     }
@@ -420,25 +426,25 @@ class MetadataStore {
       this.data.chapterOverrides[seriesId] = {};
     }
     this.data.chapterOverrides[seriesId][chapterId] = override;
-    this.save();
+    await this.save();
     return override;
   }
 
-  removeChapter(seriesId, chapterId) {
+  async removeChapter(seriesId, chapterId) {
     if (!this.data.chapterOverrides?.[seriesId]?.[chapterId]) {
       return;
     }
     delete this.data.chapterOverrides[seriesId][chapterId];
-    this.save();
+    await this.save();
   }
 
-  remove(comicId) {
+  async remove(comicId) {
     if (!COMIC_ID_PATTERN.test(comicId || "")) {
       throw new Error("无效的漫画标识");
     }
     if (this.data.comics[comicId]) {
       delete this.data.comics[comicId];
-      this.save();
+      await this.save();
     }
     return emptyMetadata();
   }

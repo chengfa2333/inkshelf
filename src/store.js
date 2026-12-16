@@ -1,5 +1,6 @@
 const fs = require("node:fs");
 const path = require("node:path");
+const { AtomicJsonWriter } = require("./atomic-json");
 
 const CLIENT_ID_PATTERN = /^[A-Za-z0-9_-]{8,96}$/;
 const COMIC_ID_PATTERN = /^[a-f0-9]{24}$/;
@@ -20,6 +21,7 @@ class ReadingStore {
   constructor(dataDir) {
     this.dataDir = dataDir;
     this.filePath = path.join(dataDir, "reading-state.json");
+    this.writer = new AtomicJsonWriter(this.filePath);
     this.data = { version: 1, clients: {} };
     this.load();
   }
@@ -64,7 +66,9 @@ class ReadingStore {
           }
         }
         if (migrated) {
-          this.save();
+          this.save().catch((error) => {
+            console.error(`Reading state migration failed: ${error.message}`);
+          });
         }
       }
     } catch (error) {
@@ -75,16 +79,21 @@ class ReadingStore {
   }
 
   save() {
-    const temporaryPath = `${this.filePath}.${process.pid}.tmp`;
-    fs.writeFileSync(temporaryPath, JSON.stringify(this.data, null, 2));
-    fs.renameSync(temporaryPath, this.filePath);
+    return this.writer.write(this.data);
   }
 
-  client(clientId) {
+  flush() {
+    return this.writer.flush();
+  }
+
+  client(clientId, create = true) {
     if (!CLIENT_ID_PATTERN.test(clientId || "")) {
       throw new Error("无效的设备标识");
     }
     if (!isPlainObject(this.data.clients[clientId])) {
+      if (!create) {
+        return emptyClient();
+      }
       this.data.clients[clientId] = emptyClient();
     }
     const client = this.data.clients[clientId];
@@ -101,11 +110,11 @@ class ReadingStore {
   }
 
   get(clientId) {
-    const client = this.client(clientId);
+    const client = this.client(clientId, false);
     return JSON.parse(JSON.stringify(client));
   }
 
-  setProgress(clientId, comicId, page, total) {
+  async setProgress(clientId, comicId, page, total) {
     if (!COMIC_ID_PATTERN.test(comicId || "")) {
       throw new Error("无效的漫画标识");
     }
@@ -135,36 +144,42 @@ class ReadingStore {
       lastReadAt: now,
       readCount: Math.max(1, Number(previous?.readCount) || 0) + (isNewSession && previous ? 1 : 0),
     };
-    this.save();
+    await this.save();
     return client.progress[comicId];
   }
 
   getHistory(clientId) {
-    const client = this.client(clientId);
+    const client = this.client(clientId, false);
     return Object.values(client.history)
       .filter((entry) => isPlainObject(entry) && COMIC_ID_PATTERN.test(entry.comicId || ""))
       .sort((left, right) => Date.parse(right.lastReadAt || 0) - Date.parse(left.lastReadAt || 0))
       .map((entry) => ({ ...entry }));
   }
 
-  removeHistory(clientId, comicId) {
+  async removeHistory(clientId, comicId) {
     if (!COMIC_ID_PATTERN.test(comicId || "")) {
       throw new Error("无效的漫画标识");
     }
-    const client = this.client(clientId);
+    const client = this.client(clientId, false);
+    if (!isPlainObject(client.history[comicId])) {
+      return this.getHistory(clientId);
+    }
     delete client.history[comicId];
-    this.save();
+    await this.save();
     return this.getHistory(clientId);
   }
 
-  clearHistory(clientId) {
-    const client = this.client(clientId);
+  async clearHistory(clientId) {
+    const client = this.client(clientId, false);
+    if (Object.keys(client.history).length === 0) {
+      return [];
+    }
     client.history = {};
-    this.save();
+    await this.save();
     return [];
   }
 
-  setFavorite(clientId, comicId, favorite) {
+  async setFavorite(clientId, comicId, favorite) {
     if (!COMIC_ID_PATTERN.test(comicId || "")) {
       throw new Error("无效的漫画标识");
     }
@@ -175,7 +190,7 @@ class ReadingStore {
     } else {
       delete client.favorites[comicId];
     }
-    this.save();
+    await this.save();
     return Boolean(client.favorites[comicId]);
   }
 }

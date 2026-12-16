@@ -4,6 +4,7 @@ const { loadConfig } = require("./src/config");
 const config = loadConfig();
 const runtime = createApp(config);
 let autoScanTimer = null;
+let shuttingDown = false;
 
 runtime.library
   .scan()
@@ -36,14 +37,25 @@ if (Number.isFinite(config.autoScanSeconds) && config.autoScanSeconds > 0) {
   autoScanTimer.unref();
 }
 
-function shutdown(signal) {
+async function shutdown(signal) {
+  if (shuttingDown) {
+    return;
+  }
+  shuttingDown = true;
   console.log(`${signal} received, shutting down`);
   if (autoScanTimer) {
     clearInterval(autoScanTimer);
   }
-  runtime.server.close(() => process.exit(0));
+  const serverClosed = new Promise((resolve) => runtime.server.close(resolve));
   setTimeout(() => process.exit(1), 10_000).unref();
+  try {
+    await Promise.all([serverClosed, runtime.flush()]);
+    process.exit(0);
+  } catch (error) {
+    console.error(`Shutdown flush failed: ${error.message}`);
+    process.exit(1);
+  }
 }
 
-process.on("SIGINT", () => shutdown("SIGINT"));
-process.on("SIGTERM", () => shutdown("SIGTERM"));
+process.on("SIGINT", () => void shutdown("SIGINT"));
+process.on("SIGTERM", () => void shutdown("SIGTERM"));

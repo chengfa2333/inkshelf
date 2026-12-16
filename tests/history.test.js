@@ -143,3 +143,17 @@ test("legacy progress entries are backfilled into history on load", async () => 
   assert.equal(history[0].readCount, 1);
   assert.equal(history[0].lastReadAt, updatedAt);
 });
+
+test("concurrent progress writes are serialized and leave valid JSON", async () => {
+  const dataDir = path.join(temporaryRoot, "concurrent-reading-data");
+  const store = new ReadingStore(dataDir);
+  await Promise.all(
+    Array.from({ length: 25 }, (_, page) =>
+      store.setProgress("concurrent-client", comicId, page, 25),
+    ),
+  );
+  const reloaded = new ReadingStore(dataDir);
+  const state = reloaded.get("concurrent-client");
+  assert.equal(state.progress[comicId].page, 24);
+  assert.equal(state.progress[comicId].total, 25);
+});
