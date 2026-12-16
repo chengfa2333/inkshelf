@@ -1236,7 +1236,6 @@ kbd {
   display: flex;
   align-items: center;
   background: rgba(7, 9, 11, 0.92);
-  backdrop-filter: blur(18px);
 }
 
 .reader-header {
@@ -1417,6 +1416,10 @@ kbd {
   justify-content: center;
   min-height: 120px;
   border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+}
+
+.webtoon-page.is-pending {
+  min-height: min(70vh, 960px);
 }
 
 .webtoon-page img {
@@ -5168,6 +5171,11 @@ body {
   align-items: center;
   justify-content: center;
   flex: 0 0 auto;
+  min-height: 100%;
+}
+
+.horizontal-page.is-pending {
+  min-width: min(70vw, 960px);
   min-height: 100%;
 }
 

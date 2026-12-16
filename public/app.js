@@ -355,8 +355,12 @@ import { createApiClient } from "./js/api-client.js";
     loading: false,
     reader: null,
     readerControlsTimer: null,
+    readerControlsFrame: 0,
+    readerLayoutFrame: 0,
+    readerLayoutOptions: null,
     autoRefreshTimer: null,
     pageObserver: null,
+    pageLoadObserver: null,
     stageResizeObserver: null,
     progressTimer: null,
     toastTimer: null,
@@ -2538,13 +2542,45 @@ import { createApiClient } from "./js/api-client.js";
     }
   }
 
+  function scheduleReaderLayout(options = {}) {
+    if (!state.reader || ui.readerShell.hidden) {
+      return;
+    }
+    const pending = state.readerLayoutOptions || {};
+    state.readerLayoutOptions = {
+      preserveContinuousPage: Boolean(
+        options.preserveContinuousPage || pending.preserveContinuousPage,
+      ),
+      resetPagedScroll: Boolean(
+        options.resetPagedScroll || pending.resetPagedScroll,
+      ),
+    };
+    if (state.readerLayoutFrame) {
+      return;
+    }
+    state.readerLayoutFrame = requestAnimationFrame(() => {
+      state.readerLayoutFrame = 0;
+      const nextOptions = state.readerLayoutOptions || {};
+      state.readerLayoutOptions = null;
+      updateReaderLayout(nextOptions);
+    });
+  }
+
+  function cancelScheduledReaderLayout() {
+    if (state.readerLayoutFrame) {
+      cancelAnimationFrame(state.readerLayoutFrame);
+    }
+    state.readerLayoutFrame = 0;
+    state.readerLayoutOptions = null;
+  }
+
   function ensureStageResizeObserver() {
     if (state.stageResizeObserver || typeof ResizeObserver !== "function") {
       return;
     }
     state.stageResizeObserver = new ResizeObserver(() => {
       if (state.reader && !ui.readerShell.hidden) {
-        updateReaderLayout({ preserveContinuousPage: true });
+        scheduleReaderLayout({ preserveContinuousPage: true });
       }
     });
     state.stageResizeObserver.observe(ui.readerStage);
@@ -2554,9 +2590,14 @@ import { createApiClient } from "./js/api-client.js";
     if (!state.reader) {
       return;
     }
-    clearTimeout(state.readerControlsTimer);
-    ui.readerShell.classList.remove("controls-hidden");
+    if (state.readerControlsTimer !== null) {
+      clearTimeout(state.readerControlsTimer);
+    }
+    if (ui.readerShell.classList.contains("controls-hidden")) {
+      ui.readerShell.classList.remove("controls-hidden");
+    }
     state.readerControlsTimer = setTimeout(() => {
+      state.readerControlsTimer = null;
       if (
         state.reader &&
         ui.pageTray.hidden &&
@@ -2571,8 +2612,13 @@ import { createApiClient } from "./js/api-client.js";
   }
 
   function clearReaderControlsTimer() {
-    clearTimeout(state.readerControlsTimer);
-    ui.readerShell.classList.remove("controls-hidden");
+    if (state.readerControlsTimer !== null) {
+      clearTimeout(state.readerControlsTimer);
+      state.readerControlsTimer = null;
+    }
+    if (ui.readerShell.classList.contains("controls-hidden")) {
+      ui.readerShell.classList.remove("controls-hidden");
+    }
   }
 
   function handleReaderPointerMove(event) {
@@ -2584,7 +2630,15 @@ import { createApiClient } from "./js/api-client.js";
       clearReaderControlsTimer();
       return;
     }
-    showReaderControls();
+    if (state.readerControlsFrame) {
+      return;
+    }
+    state.readerControlsFrame = requestAnimationFrame(() => {
+      state.readerControlsFrame = 0;
+      if (state.reader && !ui.readerShell.hidden) {
+        showReaderControls();
+      }
+    });
   }
 
   function readerStep() {
@@ -2648,6 +2702,7 @@ import { createApiClient } from "./js/api-client.js";
       return;
     }
     disconnectPageObserver();
+    disconnectPageLoadObserver();
     applyReaderClasses();
     ui.readerMessage.hidden = true;
     ui.readerLoading.hidden = false;
@@ -2680,7 +2735,7 @@ import { createApiClient } from "./js/api-client.js";
     let imageFailed = false;
     const finishLoading = () => {
       completedImages += 1;
-      updateReaderLayout();
+      scheduleReaderLayout();
       if (!imageFailed && completedImages >= indexes.length) {
         ui.readerLoading.hidden = true;
       }
@@ -2743,16 +2798,22 @@ import { createApiClient } from "./js/api-client.js";
     for (let index = 0; index < reader.pages.length; index += 1) {
       const wrapper = makeElement("section", "webtoon-page");
       wrapper.dataset.pageIndex = String(index);
+      const eager = Math.abs(index - reader.page) <= 2;
       const image = document.createElement("img");
       image.alt = `${reader.title}，第 ${index + 1} 页`;
-      image.loading = Math.abs(index - reader.page) <= 2 ? "eager" : "lazy";
       image.decoding = "async";
-      image.src = pageUrl(reader.id, index);
+      image.draggable = false;
+      if (!eager) {
+        wrapper.classList.add("is-pending");
+        image.loading = "lazy";
+        image.dataset.src = pageUrl(reader.id, index);
+      }
       image.addEventListener(
         "load",
         () => {
+          wrapper.classList.remove("is-pending");
           if (state.reader?.mode === "vertical") {
-            updateReaderLayout();
+            scheduleReaderLayout({ preserveContinuousPage: true });
           }
         },
         { once: true },
@@ -2760,10 +2821,16 @@ import { createApiClient } from "./js/api-client.js";
       image.addEventListener(
         "error",
         () => {
+          wrapper.classList.remove("is-pending");
           showToast(`第 ${index + 1} 页无法读取`);
         },
         { once: true },
       );
+      if (eager) {
+        image.loading = "eager";
+        image.fetchPriority = index === reader.page ? "high" : "auto";
+        image.src = pageUrl(reader.id, index);
+      }
       const number = makeElement("span", "webtoon-page-number", String(index + 1));
       wrapper.append(image, number);
       stack.append(wrapper);
@@ -2774,7 +2841,7 @@ import { createApiClient } from "./js/api-client.js";
     updateReaderLayout();
     ui.readerLoading.hidden = true;
     requestAnimationFrame(() => {
-      if (!state.reader) {
+      if (!state.reader || !stack.isConnected) {
         return;
       }
       updateReaderLayout();
@@ -2783,6 +2850,7 @@ import { createApiClient } from "./js/api-client.js";
         ui.pageCanvas.scrollTo({ top: target.offsetTop, left: 0, behavior: "auto" });
       }
       setupContinuousObserver(wrappers);
+      setupLazyPageLoader(wrappers, "vertical");
     });
   }
 
@@ -2799,25 +2867,39 @@ import { createApiClient } from "./js/api-client.js";
     for (let index = 0; index < reader.pages.length; index += 1) {
       const wrapper = makeElement("section", "horizontal-page");
       wrapper.dataset.pageIndex = String(index);
+      const eager = Math.abs(index - reader.page) <= 2;
       const image = document.createElement("img");
       image.alt = `${reader.title}，第 ${index + 1} 页`;
-      image.loading = Math.abs(index - reader.page) <= 2 ? "eager" : "lazy";
       image.decoding = "async";
-      image.src = pageUrl(reader.id, index);
+      image.draggable = false;
+      if (!eager) {
+        wrapper.classList.add("is-pending");
+        image.loading = "lazy";
+        image.dataset.src = pageUrl(reader.id, index);
+      }
       image.addEventListener(
         "load",
         () => {
+          wrapper.classList.remove("is-pending");
           if (state.reader?.mode === "horizontal") {
-            updateReaderLayout();
+            scheduleReaderLayout({ preserveContinuousPage: true });
           }
         },
         { once: true },
       );
       image.addEventListener(
         "error",
-        () => showToast(`第 ${index + 1} 页无法读取`),
+        () => {
+          wrapper.classList.remove("is-pending");
+          showToast(`第 ${index + 1} 页无法读取`);
+        },
         { once: true },
       );
+      if (eager) {
+        image.loading = "eager";
+        image.fetchPriority = index === reader.page ? "high" : "auto";
+        image.src = pageUrl(reader.id, index);
+      }
       wrapper.append(
         image,
         makeElement("span", "webtoon-page-number", String(index + 1)),
@@ -2830,7 +2912,7 @@ import { createApiClient } from "./js/api-client.js";
     updateReaderLayout();
     ui.readerLoading.hidden = true;
     requestAnimationFrame(() => {
-      if (!state.reader) {
+      if (!state.reader || !stack.isConnected) {
         return;
       }
       updateReaderLayout();
@@ -2842,7 +2924,62 @@ import { createApiClient } from "./js/api-client.js";
         ui.pageCanvas.scrollTo({ top: 0, left, behavior: "auto" });
       }
       setupContinuousObserver(wrappers);
+      setupLazyPageLoader(wrappers, "horizontal");
     });
+  }
+
+  function setupLazyPageLoader(wrappers, mode) {
+    disconnectPageLoadObserver();
+    const pendingWrappers = wrappers.filter((wrapper) =>
+      wrapper.classList.contains("is-pending"),
+    );
+    if (pendingWrappers.length === 0) {
+      return;
+    }
+
+    const loadWrapper = (wrapper) => {
+      const image = wrapper.querySelector("img[data-src]");
+      if (!image) {
+        return;
+      }
+      const source = image.dataset.src;
+      delete image.dataset.src;
+      image.src = source;
+    };
+
+    if (typeof IntersectionObserver !== "function") {
+      for (const wrapper of pendingWrappers) {
+        loadWrapper(wrapper);
+      }
+      return;
+    }
+
+    state.pageLoadObserver = new IntersectionObserver(
+      (entries, observer) => {
+        for (const entry of entries) {
+          if (!entry.isIntersecting) {
+            continue;
+          }
+          loadWrapper(entry.target);
+          observer.unobserve(entry.target);
+        }
+      },
+      {
+        root: ui.pageCanvas,
+        rootMargin: mode === "vertical" ? "1200px 0px" : "0px 1200px",
+        threshold: 0,
+      },
+    );
+    for (const wrapper of pendingWrappers) {
+      state.pageLoadObserver.observe(wrapper);
+    }
+  }
+
+  function disconnectPageLoadObserver() {
+    if (state.pageLoadObserver) {
+      state.pageLoadObserver.disconnect();
+      state.pageLoadObserver = null;
+    }
   }
 
   function setupContinuousObserver(wrappers) {
@@ -2917,11 +3054,13 @@ import { createApiClient } from "./js/api-client.js";
     ui.previousZone.disabled = isRtl ? nextPage >= total : previousPage < 0;
     ui.nextZone.disabled = isRtl ? previousPage < 0 : nextPage >= total;
 
-    for (const button of ui.pageTrayGrid.querySelectorAll(".page-jump")) {
-      button.classList.toggle(
-        "is-current",
-        Number(button.dataset.pageIndex) === reader.page,
-      );
+    const currentPageButton = ui.pageTrayGrid.querySelector(".page-jump.is-current");
+    const nextPageButton = ui.pageTrayGrid.querySelector(
+      `.page-jump[data-page-index="${reader.page}"]`,
+    );
+    if (currentPageButton !== nextPageButton) {
+      currentPageButton?.classList.remove("is-current");
+      nextPageButton?.classList.add("is-current");
     }
     const series = state.comics.find((item) => item.id === reader.seriesId);
     const chapterIndex =
@@ -3073,7 +3212,14 @@ import { createApiClient } from "./js/api-client.js";
     }
     flushProgress();
     disconnectPageObserver();
+    disconnectPageLoadObserver();
+    cancelScheduledReaderLayout();
+    if (state.readerControlsFrame) {
+      cancelAnimationFrame(state.readerControlsFrame);
+      state.readerControlsFrame = 0;
+    }
     clearTimeout(state.readerControlsTimer);
+    state.readerControlsTimer = null;
     ui.readerShell.classList.remove("controls-hidden");
     ui.readerStage.style.removeProperty("--reader-zoom");
     ui.readerStage.classList.remove("is-zoomed");
@@ -4563,7 +4709,7 @@ import { createApiClient } from "./js/api-client.js";
     });
     window.addEventListener("resize", () => {
       if (state.reader && !ui.readerShell.hidden) {
-        updateReaderLayout({ preserveContinuousPage: true });
+        scheduleReaderLayout({ preserveContinuousPage: true });
       }
     });
     ui.readerHeader.addEventListener("mouseenter", clearReaderControlsTimer);
