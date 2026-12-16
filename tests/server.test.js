@@ -153,7 +153,7 @@ test("health endpoint is public", async () => {
   assert.equal(response.status, 200);
   const health = await response.json();
   assert.equal(health.status, "ok");
-  assert.equal(health.version, "2.12.0");
+  assert.equal(health.version, "2.13.0");
 });
 
 test("series detail source is rendered as a real external link", async () => {
@@ -269,6 +269,18 @@ test("custom covers support local uploads and remote URLs", async () => {
   });
   assert.equal(localResponse.status, 200);
   assert.equal((await localResponse.json()).series.coverMode, "local");
+
+  const largeCover = `data:image/png;base64,${Buffer.concat([
+    Buffer.from("89504e470d0a1a0a", "hex"),
+    Buffer.alloc(80 * 1024, 1),
+  ]).toString("base64")}`;
+  const largeLocalResponse = await request(`/api/series/${comic.id}/cover`, {
+    method: "PUT",
+    headers: { ...authHeaders, "Content-Type": "application/json" },
+    body: JSON.stringify({ mode: "local", dataUrl: largeCover }),
+  });
+  assert.equal(largeLocalResponse.status, 200);
+  assert.equal((await largeLocalResponse.json()).series.coverMode, "local");
 
   const coverResponse = await request(`/api/series/${comic.id}/cover`, {
     headers: authHeaders,

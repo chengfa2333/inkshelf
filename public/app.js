@@ -5,6 +5,8 @@
   const SETTINGS_KEY = "inkshelf.reader-settings.v1";
   const SORT_KEY = "inkshelf.sort.v1";
   const CHAPTER_SORT_KEY = "inkshelf.chapter-sort.v1";
+  const API_TIMEOUT_MS = 20_000;
+  const DETAIL_CACHE_LIMIT = 100;
   const APPEARANCE_KEY = "inkshelf.appearance.v2";
   const LEGACY_APPEARANCE_KEY = "inkshelf.appearance.v1";
   const MAX_HISTORY_PAGE_LABEL = 10_000;
@@ -826,35 +828,57 @@
   }
 
   async function apiJson(path, options = {}) {
+    const { timeout = API_TIMEOUT_MS, signal, ...fetchOptions } = options;
     const headers = {
       Accept: "application/json",
       ...(options.headers || {}),
     };
-    const response = await fetch(path, {
-      ...options,
-      headers,
-    });
-
-    let payload = null;
-    try {
-      payload = await response.json();
-    } catch {
-      payload = null;
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), timeout);
+    const abortFromCaller = () => controller.abort();
+    if (signal) {
+      if (signal.aborted) controller.abort();
+      else signal.addEventListener("abort", abortFromCaller, { once: true });
     }
 
-    if (!response.ok) {
-      const error = new Error(payload?.error || `请求失败（${response.status}）`);
-      error.status = response.status;
-      if (
-        response.status === 401 &&
-        state.appStarted &&
-        !path.startsWith("/api/auth/")
-      ) {
-        location.reload();
+    try {
+      const response = await fetch(path, {
+        ...fetchOptions,
+        headers,
+        signal: controller.signal,
+      });
+
+      let payload = null;
+      try {
+        payload = await response.json();
+      } catch {
+        payload = null;
+      }
+
+      if (!response.ok) {
+        const error = new Error(payload?.error || `请求失败（${response.status}）`);
+        error.status = response.status;
+        if (
+          response.status === 401 &&
+          state.appStarted &&
+          !path.startsWith("/api/auth/")
+        ) {
+          location.reload();
+        }
+        throw error;
+      }
+      return payload;
+    } catch (error) {
+      if (error?.name === "AbortError" && !signal?.aborted) {
+        const timeoutError = new Error("请求超时，请检查网络连接");
+        timeoutError.code = "TIMEOUT";
+        throw timeoutError;
       }
       throw error;
+    } finally {
+      clearTimeout(timeoutId);
+      signal?.removeEventListener("abort", abortFromCaller);
     }
-    return payload;
   }
 
   async function apiPut(path, payload, keepalive = false) {
@@ -1714,11 +1738,22 @@
 
   async function getComicDetail(comicId) {
     if (state.detailCache.has(comicId)) {
-      return state.detailCache.get(comicId);
+      const cached = state.detailCache.get(comicId);
+      state.detailCache.delete(comicId);
+      state.detailCache.set(comicId, cached);
+      return cached;
     }
     const detail = await apiJson(`/api/comics/${comicId}`);
-    state.detailCache.set(comicId, detail);
+    cacheComicDetail(comicId, detail);
     return detail;
+  }
+
+  function cacheComicDetail(comicId, detail) {
+    state.detailCache.delete(comicId);
+    state.detailCache.set(comicId, detail);
+    while (state.detailCache.size > DETAIL_CACHE_LIMIT) {
+      state.detailCache.delete(state.detailCache.keys().next().value);
+    }
   }
 
   function showSeriesPage(series, { updateHistory = false } = {}) {
@@ -3524,7 +3559,7 @@
     for (const chapter of updatedSeries.chapters || []) {
       const cached = state.detailCache.get(chapter.id);
       if (cached) {
-        state.detailCache.set(chapter.id, {
+        cacheComicDetail(chapter.id, {
           ...cached,
           seriesTitle: updatedSeries.title,
           sortTitle: updatedSeries.sortTitle,

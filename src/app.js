@@ -16,6 +16,7 @@ const { version: APP_VERSION } = require("../package.json");
 const PUBLIC_DIR = path.join(__dirname, "..", "public");
 const MAX_JSON_BODY = 64 * 1024;
 const MAX_COVER_BYTES = 10 * 1024 * 1024;
+const MAX_COVER_JSON_BODY = 15 * 1024 * 1024;
 const NAME_COLLATOR = new Intl.Collator("zh-CN-u-co-pinyin", {
   numeric: true,
   sensitivity: "base",
@@ -331,12 +332,12 @@ async function sendDownload(response, download) {
   await writeZip(response, download.entries);
 }
 
-async function readJson(request) {
+async function readJson(request, maxBytes = MAX_JSON_BODY) {
   const chunks = [];
   let size = 0;
   for await (const chunk of request) {
     size += chunk.length;
-    if (size > MAX_JSON_BODY) {
+    if (size > maxBytes) {
       const error = new Error("请求内容过大");
       error.statusCode = 413;
       throw error;
@@ -1231,7 +1232,7 @@ function createApp(config) {
         sendJson(response, 404, { error: "系列不存在" });
         return;
       }
-      const body = await readJson(request);
+      const body = await readJson(request, MAX_COVER_JSON_BODY);
       try {
         let mode = body.mode;
         let coverValue = "";
@@ -1483,11 +1484,15 @@ function createApp(config) {
 
     response.writeHead(200, {
       "Content-Type": page.mime,
-      "Content-Length": page.data.length,
+      "Content-Length": page.filePath ? page.size : page.data.length,
       "Cache-Control": "private, max-age=300",
       ETag: etag,
       "Content-Disposition": `inline; filename*=UTF-8''${encodeURIComponent(page.name)}`,
     });
+    if (page.filePath) {
+      await pipeline(fs.createReadStream(page.filePath), response);
+      return;
+    }
     response.end(page.data);
   }
 

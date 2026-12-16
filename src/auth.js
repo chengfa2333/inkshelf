@@ -83,7 +83,17 @@ class AuthStore {
     this.filePath = path.join(dataDir, "auth.json");
     this.data = { version: 1, users: [], groups: [], sessions: [] };
     this.dummyPasswordHash = hashPassword("inkshelf-invalid-password");
+    this.writeQueue = Promise.resolve();
     this.load();
+  }
+
+  withWriteLock(operation) {
+    const run = this.writeQueue.then(operation, operation);
+    this.writeQueue = run.then(
+      () => undefined,
+      () => undefined,
+    );
+    return run;
   }
 
   load() {
@@ -213,7 +223,11 @@ class AuthStore {
     return displayName;
   }
 
-  async setup(input) {
+  setup(input) {
+    return this.withWriteLock(() => this.setupUnlocked(input));
+  }
+
+  async setupUnlocked(input) {
     if (!this.setupRequired()) {
       fail("系统已经完成初始化", 409);
     }
@@ -396,7 +410,11 @@ class AuthStore {
     return this.data.users.find((user) => user.id === id) || null;
   }
 
-  async createUser(input) {
+  createUser(input) {
+    return this.withWriteLock(() => this.createUserUnlocked(input));
+  }
+
+  async createUserUnlocked(input) {
     if (!isPlainObject(input)) {
       fail("用户信息无效");
     }
@@ -427,7 +445,13 @@ class AuthStore {
     return publicUser(user);
   }
 
-  async updateUser(id, input, actorId, keepToken = "") {
+  updateUser(id, input, actorId, keepToken = "") {
+    return this.withWriteLock(() =>
+      this.updateUserUnlocked(id, input, actorId, keepToken),
+    );
+  }
+
+  async updateUserUnlocked(id, input, actorId, keepToken = "") {
     const index = this.data.users.findIndex((user) => user.id === id);
     if (index < 0) {
       fail("用户不存在", 404);

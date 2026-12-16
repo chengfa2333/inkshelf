@@ -14,6 +14,7 @@ services:
       APP_USER: "${APP_USER:-admin}"
       APP_PASSWORD: "${APP_PASSWORD:-}"
       AUTO_SCAN_INTERVAL: "${AUTO_SCAN_INTERVAL:-60}"
+      INKSHELF_ZIP_CONCURRENCY: "${INKSHELF_ZIP_CONCURRENCY:-2}"
     volumes:
       - "${COMICS_PATH:-/vol2/1000/Alist/Comic/test}:/comics:rw"
       - inkshelf_data:/data

@@ -7,6 +7,26 @@ const MAX_ZIP_ENTRIES = 0xfffe;
 const MAX_IMAGE_BYTES = 100 * 1024 * 1024;
 const MAX_TEXT_BYTES = 2 * 1024 * 1024;
 const MAX_DEFLATE_OVERHEAD_BYTES = 64 * 1024;
+const ZIP_IMAGE_CONCURRENCY = Math.max(
+  1,
+  Math.trunc(Number(process.env.INKSHELF_ZIP_CONCURRENCY)) || 2,
+);
+
+let activeZipImageReads = 0;
+const zipImageWaiters = [];
+
+async function withZipImageSlot(task) {
+  while (activeZipImageReads >= ZIP_IMAGE_CONCURRENCY) {
+    await new Promise((resolve) => zipImageWaiters.push(resolve));
+  }
+  activeZipImageReads += 1;
+  try {
+    return await task();
+  } finally {
+    activeZipImageReads -= 1;
+    zipImageWaiters.shift()?.();
+  }
+}
 
 const MIME_BY_EXTENSION = new Map([
   [".avif", "image/avif"],
@@ -60,7 +80,14 @@ function normalizeEntryName(name) {
     !normalized ||
     normalized.endsWith("/") ||
     normalized.startsWith("__MACOSX/") ||
-    normalized.split("/").some((part) => part === ".." || part === ".DS_Store")
+    normalized
+      .split("/")
+      .some(
+        (part) =>
+          part === ".." ||
+          part === ".DS_Store" ||
+          part.startsWith("._"),
+      )
   ) {
     return null;
   }
@@ -298,16 +325,18 @@ async function readZipEntry(filePath, entry, maxBytes, label) {
 }
 
 async function readZipImage(filePath, entry) {
-  const result = await readZipEntry(
-    filePath,
-    entry,
-    MAX_IMAGE_BYTES,
-    "图片",
-  );
-  return {
-    ...result,
-    mime: imageMime(entry.name),
-  };
+  return withZipImageSlot(async () => {
+    const result = await readZipEntry(
+      filePath,
+      entry,
+      MAX_IMAGE_BYTES,
+      "图片",
+    );
+    return {
+      ...result,
+      mime: imageMime(entry.name),
+    };
+  });
 }
 
 async function readZipText(filePath, entry) {

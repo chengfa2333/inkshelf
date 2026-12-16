@@ -4,6 +4,7 @@ const os = require("node:os");
 const path = require("node:path");
 const { after, before, test } = require("node:test");
 const { createApp } = require("../src/app");
+const { AuthStore } = require("../src/auth");
 
 function svgPage(label) {
   return `<svg xmlns="http://www.w3.org/2000/svg" width="600" height="900"><rect width="600" height="900" fill="#243447"/><text x="300" y="450" fill="#fff" font-size="72" text-anchor="middle">${label}</text></svg>`;
@@ -320,6 +321,44 @@ test("corrupted authentication data fails closed", async () => {
         }),
       /认证数据无法加载/,
     );
+  } finally {
+    await fs.promises.rm(root, { recursive: true, force: true });
+  }
+});
+
+test("concurrent setup only creates one administrator", async () => {
+  const root = await fs.promises.mkdtemp(
+    path.join(os.tmpdir(), "inkshelf-concurrent-setup-"),
+  );
+  try {
+    const store = new AuthStore(root);
+    const results = await Promise.allSettled([
+      store.setup({ username: "adminone", password: "passwordone" }),
+      store.setup({ username: "admintwo", password: "passwordtwo" }),
+    ]);
+    assert.equal(results.filter((result) => result.status === "fulfilled").length, 1);
+    assert.equal(results.filter((result) => result.status === "rejected").length, 1);
+    assert.equal(results.find((result) => result.status === "rejected").reason.statusCode, 409);
+    assert.equal(new AuthStore(root).data.users.length, 1);
+  } finally {
+    await fs.promises.rm(root, { recursive: true, force: true });
+  }
+});
+
+test("concurrent creation of the same username is serialized", async () => {
+  const root = await fs.promises.mkdtemp(
+    path.join(os.tmpdir(), "inkshelf-concurrent-user-"),
+  );
+  try {
+    const store = new AuthStore(root);
+    await store.setup({ username: "adminone", password: "passwordone" });
+    const results = await Promise.allSettled([
+      store.createUser({ username: "duplicate", password: "passwordone" }),
+      store.createUser({ username: "duplicate", password: "passwordtwo" }),
+    ]);
+    assert.equal(results.filter((result) => result.status === "fulfilled").length, 1);
+    assert.equal(results.find((result) => result.status === "rejected").reason.statusCode, 409);
+    assert.equal(new AuthStore(root).data.users.length, 2);
   } finally {
     await fs.promises.rm(root, { recursive: true, force: true });
   }

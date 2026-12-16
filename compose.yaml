@@ -16,9 +16,10 @@ services:
       APP_USER: "${APP_USER:-admin}"
       APP_PASSWORD: "${APP_PASSWORD:-}"
       AUTO_SCAN_INTERVAL: "${AUTO_SCAN_INTERVAL:-60}"
+      INKSHELF_ZIP_CONCURRENCY: "${INKSHELF_ZIP_CONCURRENCY:-2}"
     volumes:
       # Change the left side to your fnOS comic directory.
-      - "${COMICS_PATH:-/vol2/1000/Alist/Comic/test}:/comics:rw"
+      - "${COMICS_PATH:-/vol2/1000/Alist/Comic/manga/local}:/comics:rw"
       - inkshelf_data:/data
     security_opt:
       - no-new-privileges:true

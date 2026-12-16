@@ -19,6 +19,7 @@ const IGNORED_DIRECTORIES = new Set([
   "#recycle",
   "node_modules",
 ]);
+const MAX_ARCHIVE_CACHE_ENTRIES = 200;
 
 function comicId(type, relativePath) {
   return crypto.createHash("sha256").update(`${type}:${relativePath}`).digest("hex").slice(0, 24);
@@ -171,6 +172,9 @@ class ComicLibrary {
     const markdownFiles = [];
 
     for (const entry of entries) {
+      if (entry.name.startsWith("._")) {
+        continue;
+      }
       if (entry.isFile() && isImage(entry.name)) {
         if (path.basename(entry.name, path.extname(entry.name)).toLocaleLowerCase() === "cover") {
           coverFiles.push(entry.name);
@@ -191,12 +195,17 @@ class ComicLibrary {
     const markdownPath = markdownFiles.length
       ? path.join(directory, markdownFiles[0])
       : null;
-    const folderCoverPath = coverFiles.length
+    let folderCoverPath = coverFiles.length
       ? path.join(directory, coverFiles[0])
       : null;
-    const coverUpdatedAt = folderCoverPath
-      ? (await fs.promises.stat(folderCoverPath)).mtime.toISOString()
-      : null;
+    let coverUpdatedAt = null;
+    if (folderCoverPath) {
+      try {
+        coverUpdatedAt = (await fs.promises.stat(folderCoverPath)).mtime.toISOString();
+      } catch {
+        folderCoverPath = null;
+      }
+    }
 
     if (imageFiles.length > 0) {
       const relativePath = this.relative(directory);
@@ -204,7 +213,12 @@ class ComicLibrary {
       let newestMs = 0;
       for (const imageName of imageFiles) {
         const absolutePath = path.join(directory, imageName);
-        const stat = await fs.promises.stat(absolutePath);
+        let stat;
+        try {
+          stat = await fs.promises.stat(absolutePath);
+        } catch {
+          continue;
+        }
         newestMs = Math.max(newestMs, stat.mtimeMs);
         pages.push({
           name: imageName,
@@ -348,11 +362,16 @@ class ComicLibrary {
     const cached = this.archiveCache.get(archivePath);
     const version = `${stat.size}:${Math.trunc(stat.mtimeMs)}`;
     if (cached && cached.version === version) {
+      this.archiveCache.delete(archivePath);
+      this.archiveCache.set(archivePath, cached);
       return cached.index;
     }
 
     const index = await readZipIndex(archivePath);
     this.archiveCache.set(archivePath, { version, index });
+    while (this.archiveCache.size > MAX_ARCHIVE_CACHE_ENTRIES) {
+      this.archiveCache.delete(this.archiveCache.keys().next().value);
+    }
     return index;
   }
 
@@ -552,8 +571,10 @@ class ComicLibrary {
 
     if (comic.type === "folder") {
       const page = comic.pages[pageIndex];
+      const stat = await fs.promises.stat(page.absolutePath);
       return {
-        data: await fs.promises.readFile(page.absolutePath),
+        filePath: page.absolutePath,
+        size: stat.size,
         mime: page.mime,
         name: page.name,
       };

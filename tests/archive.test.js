@@ -115,3 +115,13 @@ test("ZIP central directory outside the file bounds is rejected", async () => {
   await fs.promises.writeFile(file, end);
   await assert.rejects(() => readZipIndex(file), /范围无效/);
 });
+
+test("AppleDouble archive entries are ignored", async () => {
+  const file = path.join(temporaryRoot, "apple-double.cbz");
+  await fs.promises.writeFile(
+    file,
+    makeOneEntryZip("pages/._001.jpg", Buffer.from("not an image")),
+  );
+  const index = await readZipIndex(file);
+  assert.equal(index.entries.length, 0);
+});
