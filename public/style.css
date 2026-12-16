@@ -1368,6 +1368,7 @@ kbd {
   width: 100%;
   height: 100%;
   overflow: auto;
+  scrollbar-gutter: stable;
   overscroll-behavior: contain;
   scrollbar-color: rgba(255, 255, 255, 0.24) transparent;
 }
@@ -1472,6 +1473,10 @@ kbd {
 }
 
 .mode-webtoon .page-hotzone {
+  display: none;
+}
+
+.reader-stage.is-zoomed .page-hotzone {
   display: none;
 }
 
@@ -5098,6 +5103,14 @@ body {
 .horizontal-page img[data-sized="true"] {
   max-width: none;
   max-height: none;
+}
+
+@supports (zoom: 1) {
+  .page-images img,
+  .webtoon-page img,
+  .horizontal-page img {
+    zoom: var(--reader-zoom, 1);
+  }
 }
 
 .fit-original .page-canvas {

@@ -153,7 +153,7 @@ test("health endpoint is public", async () => {
   assert.equal(response.status, 200);
   const health = await response.json();
   assert.equal(health.status, "ok");
-  assert.equal(health.version, "2.18.1");
+  assert.equal(health.version, "2.18.2");
   assert.equal(health.revision, "dev");
 });
 
@@ -182,10 +182,19 @@ test("series detail source is rendered as a real external link", async () => {
   assert.match(script, /function setupLazyPageLoader\(/);
   assert.match(script, /state\.pageLoadObserver = new IntersectionObserver/);
   assert.match(script, /readerControlsFrame = requestAnimationFrame/);
+  assert.match(script, /const SUPPORTS_CSS_ZOOM =/);
+  assert.match(script, /!SUPPORTS_CSS_ZOOM \|\|/);
+  assert.match(script, /function scheduleLibraryRefreshAfterReader\(/);
   assert.match(
     script,
     /const nextPageButton = ui\.pageTrayGrid\.querySelector\(/,
   );
+  const style = await fs.promises.readFile(
+    path.join(__dirname, "..", "public", "style.css"),
+    "utf8",
+  );
+  assert.match(style, /zoom: var\(--reader-zoom, 1\)/);
+  assert.match(style, /\.reader-stage\.is-zoomed \.page-hotzone/);
   assert.match(script, /if \(mode === "name"\)/);
   assert.match(script, /if \(mode === "author"\)/);
   assert.match(script, /sortTitle: ui\.metadataSortTitle\.value/);

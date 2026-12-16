@@ -11,6 +11,10 @@ import { createApiClient } from "./js/api-client.js";
   const APPEARANCE_KEY = "inkshelf.appearance.v2";
   const LEGACY_APPEARANCE_KEY = "inkshelf.appearance.v1";
   const MAX_HISTORY_PAGE_LABEL = 10_000;
+  const SUPPORTS_CSS_ZOOM =
+    typeof CSS !== "undefined" &&
+    typeof CSS.supports === "function" &&
+    CSS.supports("zoom", "1.5");
 
   const DEFAULT_SETTINGS = Object.freeze({
     mode: "single",
@@ -1641,6 +1645,59 @@ import { createApiClient } from "./js/api-client.js";
     return card;
   }
 
+  function updateComicCardProgress(comicId) {
+    const comic = state.comics.find((item) => item.id === comicId);
+    const card = ui.comicGrid.querySelector(`[data-comic-id="${comicId}"]`);
+    const frame = card?.querySelector(".cover-frame");
+    if (!comic || !frame) {
+      return false;
+    }
+
+    for (const stale of frame.querySelectorAll(".read-badge, .read-progress")) {
+      stale.remove();
+    }
+
+    const progress = progressFor(comic);
+    if (!progress) {
+      return true;
+    }
+    const percent =
+      progress.total > 0
+        ? Math.min(
+            100,
+            Math.max(0, Math.round(((progress.page + 1) / progress.total) * 100)),
+          )
+        : 0;
+    frame.append(makeElement("span", "read-badge", `已读 ${percent}%`));
+    const bar = document.createElement("progress");
+    bar.className = "read-progress";
+    bar.max = 100;
+    bar.value = percent;
+    bar.setAttribute("aria-label", `阅读进度 ${percent}%`);
+    frame.append(bar);
+    return true;
+  }
+
+  function scheduleLibraryRefreshAfterReader(comicId) {
+    if (!comicId) {
+      return;
+    }
+    requestAnimationFrame(() => {
+      if (state.reader || ui.libraryPage.hidden) {
+        return;
+      }
+      if (state.view === "recent" || state.view === "history") {
+        renderLibrary();
+        return;
+      }
+      const recentComics = state.comics.filter((comic) => progressFor(comic));
+      ui.recentCount.textContent = String(recentComics.length);
+      ui.historyCount.textContent = String(historyRecords().length);
+      ui.heroProgressCount.textContent = formatCompact(recentComics.length);
+      updateComicCardProgress(comicId);
+    });
+  }
+
   async function quickRefreshLibrary() {
     if (ui.refreshButton.classList.contains("is-busy")) {
       return;
@@ -2267,6 +2324,8 @@ import { createApiClient } from "./js/api-client.js";
       return;
     }
     const canvas = ui.pageCanvas;
+    const prevClientW = canvas.clientWidth;
+    const prevClientH = canvas.clientHeight;
     const prevScrollW = Math.max(1, canvas.scrollWidth);
     const prevScrollH = Math.max(1, canvas.scrollHeight);
     let ratioX = (canvas.scrollLeft + canvas.clientWidth / 2) / prevScrollW;
@@ -2281,7 +2340,13 @@ import { createApiClient } from "./js/api-client.js";
 
     state.reader.zoom = Math.min(3, Math.max(0.5, value));
     applyReaderZoom();
-    updateReaderLayout();
+    if (
+      !SUPPORTS_CSS_ZOOM ||
+      canvas.clientWidth !== prevClientW ||
+      canvas.clientHeight !== prevClientH
+    ) {
+      updateReaderLayout();
+    }
 
     const nextScrollW = Math.max(1, canvas.scrollWidth);
     const nextScrollH = Math.max(1, canvas.scrollHeight);
@@ -2304,6 +2369,13 @@ import { createApiClient } from "./js/api-client.js";
   }
 
   function clearSizedImage(image) {
+    if (
+      image.dataset.sized !== "true" &&
+      !image.style.width &&
+      !image.style.height
+    ) {
+      return;
+    }
     delete image.dataset.sized;
     image.style.removeProperty("width");
     image.style.removeProperty("height");
@@ -2466,6 +2538,7 @@ import { createApiClient } from "./js/api-client.js";
       ? reader.fit
       : "screen";
     const zoom = Math.min(3, Math.max(0.5, reader.zoom || 1));
+    const layoutZoom = SUPPORTS_CSS_ZOOM ? 1 : zoom;
 
     let verticalAnchor = null;
     if (preserveContinuousPage && reader.mode === "vertical") {
@@ -2490,12 +2563,12 @@ import { createApiClient } from "./js/api-client.js";
 
     const cw1 = ui.pageCanvas.clientWidth || stageW;
     const ch1 = ui.pageCanvas.clientHeight || stageH;
-    applyLayoutPass(reader, fit, zoom, cw1, ch1);
+    applyLayoutPass(reader, fit, layoutZoom, cw1, ch1);
 
     const cw2 = ui.pageCanvas.clientWidth || stageW;
     const ch2 = ui.pageCanvas.clientHeight || stageH;
     if (cw2 !== cw1 || ch2 !== ch1) {
-      applyLayoutPass(reader, fit, zoom, cw2, ch2);
+      applyLayoutPass(reader, fit, layoutZoom, cw2, ch2);
     }
 
     if (reader.mode === "vertical") {
@@ -3210,6 +3283,7 @@ import { createApiClient } from "./js/api-client.js";
     if (!state.reader) {
       return;
     }
+    const closingComicId = state.reader.seriesId || state.reader.id;
     flushProgress();
     disconnectPageObserver();
     disconnectPageLoadObserver();
@@ -3243,7 +3317,7 @@ import { createApiClient } from "./js/api-client.js";
         history.replaceState(null, "", "#/");
       }
     }
-    renderLibrary();
+    scheduleLibraryRefreshAfterReader(closingComicId);
   }
 
   function updateFavoriteButton() {
