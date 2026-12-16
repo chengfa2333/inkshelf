@@ -6022,6 +6022,57 @@ body.auth-open {
   background: rgba(255, 255, 255, 0.055);
 }
 
+.sidebar-version {
+  display: none;
+  gap: 0.4rem;
+  margin-top: 0.55rem;
+  padding-top: 0.65rem;
+  border-top: 1px solid var(--line);
+}
+
+.sidebar-version-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  color: var(--text-muted);
+  font-size: 0.66rem;
+}
+
+.sidebar-version-heading strong {
+  color: var(--text-soft);
+  font-size: 0.68rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.sidebar-update-button {
+  width: 100%;
+  padding: 0.46rem 0.55rem;
+  color: var(--text-soft);
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: rgba(255, 255, 255, 0.025);
+  font-size: 0.68rem;
+  cursor: pointer;
+}
+
+.sidebar-update-button:hover:not(:disabled) {
+  color: var(--text);
+  border-color: var(--line-strong);
+  background: rgba(255, 255, 255, 0.065);
+}
+
+.sidebar-update-button:disabled {
+  cursor: wait;
+  opacity: 0.65;
+}
+
+.sidebar-version small {
+  color: var(--text-muted);
+  font-size: 0.6rem;
+  line-height: 1.35;
+}
+
 .sidebar.is-open .sidebar-user-button {
   padding: 0.38rem;
 }
@@ -6032,6 +6083,10 @@ body.auth-open {
 
 .sidebar.is-open .sidebar-account-button {
   display: block;
+}
+
+.sidebar.is-open .sidebar-version {
+  display: grid;
 }
 
 .auth-gate {

@@ -11,8 +11,12 @@ const { readMarkdownMetadata, writeSeriesMarkdown } = require("./markdown");
 const { MetadataStore } = require("./metadata");
 const { ReadingStore } = require("./store");
 const { ShelfStore } = require("./shelves");
+const { checkForUpdates } = require("./update-checker");
 const { createZipPlan, writeZip } = require("./zip");
-const { version: APP_VERSION } = require("../package.json");
+const { version: PACKAGE_VERSION } = require("../package.json");
+
+const APP_VERSION = process.env.APP_VERSION || PACKAGE_VERSION;
+const APP_REVISION = process.env.APP_REVISION || "dev";
 
 const PUBLIC_DIR = path.join(__dirname, "..", "public");
 const MAX_JSON_BODY = 64 * 1024;
@@ -558,6 +562,7 @@ function createApp(config) {
       sendJson(response, 200, {
         status: "ok",
         version: APP_VERSION,
+        revision: APP_REVISION,
         series: library.series.length,
         comics: library.comics.length,
         scannedAt: library.lastScannedAt,
@@ -685,6 +690,21 @@ function createApp(config) {
           return;
         }
       }
+    }
+
+    if (request.method === "GET" && pathname === "/api/update/check") {
+      try {
+        const result = await checkForUpdates({ currentVersion: APP_VERSION });
+        sendJson(response, 200, {
+          ...result,
+          revision: APP_REVISION,
+        });
+      } catch (error) {
+        sendJson(response, 502, {
+          error: `检查更新失败：${error.message}`,
+        });
+      }
+      return;
     }
 
     if (pathname === "/api/groups" || pathname.startsWith("/api/groups/")) {

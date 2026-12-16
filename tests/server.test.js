@@ -153,7 +153,8 @@ test("health endpoint is public", async () => {
   assert.equal(response.status, 200);
   const health = await response.json();
   assert.equal(health.status, "ok");
-  assert.equal(health.version, "2.15.0");
+  assert.equal(health.version, "2.16.0");
+  assert.equal(health.revision, "dev");
 });
 
 test("series detail source is rendered as a real external link", async () => {
@@ -165,6 +166,8 @@ test("series detail source is rendered as a real external link", async () => {
   assert.match(page, /<option value="name">按名称<\/option>/);
   assert.match(page, /<option value="author">按作者<\/option>/);
   assert.match(page, /id="metadataSortTitle"/);
+  assert.match(page, /id="appVersionLabel"/);
+  assert.match(page, /id="checkUpdateButton"/);
   const script = await fs.promises.readFile(
     path.join(__dirname, "..", "public", "app.js"),
     "utf8",
@@ -175,6 +178,9 @@ test("series detail source is rendered as a real external link", async () => {
   assert.match(script, /if \(mode === "name"\)/);
   assert.match(script, /if \(mode === "author"\)/);
   assert.match(script, /sortTitle: ui\.metadataSortTitle\.value/);
+  assert.match(script, /async function loadAppVersion\(/);
+  assert.match(script, /async function checkForUpdates\(/);
+  assert.match(script, /apiJson\("\/api\/update\/check"\)/);
 });
 
 test("library API requires configured authentication", async () => {

@@ -98,6 +98,9 @@ import { createApiClient } from "./js/api-client.js";
     currentUserName: element("currentUserName"),
     currentUserMeta: element("currentUserMeta"),
     logoutButton: element("logoutButton"),
+    appVersionLabel: element("appVersionLabel"),
+    checkUpdateButton: element("checkUpdateButton"),
+    updateStatusText: element("updateStatusText"),
     libraryHero: element("libraryHero"),
     heroEyebrow: element("heroEyebrow"),
     heroTitle: element("heroTitle"),
@@ -367,6 +370,8 @@ import { createApiClient } from "./js/api-client.js";
     editingGroupId: null,
     editingUserId: null,
     appStarted: false,
+    appVersion: "",
+    appRevision: "",
   };
 
   const { apiJson, apiPut } = createApiClient({
@@ -1677,6 +1682,49 @@ import { createApiClient } from "./js/api-client.js";
         loadLibrary({ showSkeleton: false, silent: true });
       }
     }, 30_000);
+  }
+
+  async function loadAppVersion() {
+    try {
+      const health = await apiJson("/api/health");
+      state.appVersion = health.version || "";
+      state.appRevision = health.revision || "";
+      ui.appVersionLabel.textContent = state.appVersion
+        ? `v${state.appVersion}`
+        : "v未知";
+      ui.appVersionLabel.title = state.appRevision
+        ? `revision ${state.appRevision}`
+        : "";
+    } catch {
+      ui.appVersionLabel.textContent = "v未知";
+    }
+  }
+
+  async function checkForUpdates() {
+    if (ui.checkUpdateButton.disabled) {
+      return;
+    }
+    ui.checkUpdateButton.disabled = true;
+    ui.checkUpdateButton.textContent = "检查中…";
+    ui.updateStatusText.textContent = "正在连接 GitHub…";
+    try {
+      const result = await apiJson("/api/update/check");
+      if (result.updateAvailable) {
+        ui.updateStatusText.textContent = `发现 v${result.latestVersion}，Watchtower 将自动更新`;
+        ui.checkUpdateButton.textContent = "再次检查";
+        showToast(`发现新版本 v${result.latestVersion}`, 5000);
+      } else {
+        ui.updateStatusText.textContent = `当前已是最新版本 · v${result.currentVersion}`;
+        ui.checkUpdateButton.textContent = "已是最新";
+        showToast("当前已是最新版本");
+      }
+    } catch (error) {
+      ui.updateStatusText.textContent = `检查失败：${error.message}`;
+      ui.checkUpdateButton.textContent = "重新检查";
+      showToast(error.message, 5000);
+    } finally {
+      ui.checkUpdateButton.disabled = false;
+    }
   }
 
   async function getComicDetail(comicId) {
@@ -4316,6 +4364,7 @@ import { createApiClient } from "./js/api-client.js";
       }
     });
     ui.settingsButton.addEventListener("click", openSettings);
+    ui.checkUpdateButton.addEventListener("click", checkForUpdates);
     ui.readerSettingsButton.addEventListener("click", () => {
       ui.readerControlsPopover.hidden = true;
       openSettings();
@@ -4894,6 +4943,7 @@ import { createApiClient } from "./js/api-client.js";
     ui.sortSelect.value = state.sort;
     bindEvents();
     renderSkeletons();
+    await loadAppVersion();
     await loadLibrary();
     routeFromLocation();
   }

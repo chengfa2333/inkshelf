@@ -1,10 +1,20 @@
 FROM node:22-alpine
 
+ARG APP_VERSION=2.16.0
+ARG APP_REVISION=local
+
 ENV NODE_ENV=production \
     PORT=14777 \
     COMICS_DIR=/comics \
     DATA_DIR=/data \
-    HOME=/tmp
+    HOME=/tmp \
+    APP_VERSION=${APP_VERSION} \
+    APP_REVISION=${APP_REVISION}
+
+LABEL org.opencontainers.image.title="InkShelf" \
+      org.opencontainers.image.source="https://github.com/chengfa2333/inkshelf" \
+      org.opencontainers.image.version="${APP_VERSION}" \
+      org.opencontainers.image.revision="${APP_REVISION}"
 
 WORKDIR /app
 
