@@ -96,6 +96,13 @@ const KEY_ALIASES = {
   "original work": "originalWork",
   作者: "author",
   author: "author",
+  社团: "circle",
+  社团名: "circle",
+  同人社团: "circle",
+  circle: "circle",
+  circlename: "circle",
+  doujincircle: "circle",
+  "doujin circle": "circle",
   标签: "tags",
   tags: "tags",
   简介: "description",
@@ -165,6 +172,7 @@ function parseFrontmatter(lines) {
       .trim()
       .replace(/^["']|["']$/g, ""),
     author: String(result.author || "").trim().replace(/^["']|["']$/g, ""),
+    circle: String(result.circle || "").trim().replace(/^["']|["']$/g, ""),
     tags: parseList(result.tags),
     description: String(result.description || "").trim().replace(/^["']|["']$/g, ""),
     contentType: aliasValue(CONTENT_TYPE_ALIASES, result.contentType),
@@ -192,6 +200,7 @@ function parseMarkdown(text) {
     sortTitle: frontmatter.sortTitle || "",
     originalWork: frontmatter.originalWork || "",
     author: frontmatter.author || "",
+    circle: frontmatter.circle || "",
     tags: frontmatter.tags || [],
     description: frontmatter.description || "",
     contentType: frontmatter.contentType || "",
@@ -235,6 +244,8 @@ function parseMarkdown(text) {
         result.originalWork = value;
       } else if (key === "author" && !result.author) {
         result.author = value;
+      } else if (key === "circle" && !result.circle) {
+        result.circle = value;
       } else if (key === "tags" && result.tags.length === 0) {
         result.tags = parseList(value);
       } else if (key === "description") {
@@ -275,6 +286,7 @@ function readMarkdownMetadata(filePath) {
       sortTitle: "",
       originalWork: "",
       author: "",
+      circle: "",
       tags: [],
       description: "",
       contentType: "",
@@ -300,6 +312,7 @@ function readMarkdownMetadata(filePath) {
       sortTitle: "",
       originalWork: "",
       author: "",
+      circle: "",
       tags: [],
       description: "",
       contentType: "",
@@ -320,6 +333,7 @@ function serializeMarkdown(metadata, fallbackTitle = "") {
     `sortTitle: ${JSON.stringify(metadata.sortTitle || "")}`,
     `originalWork: ${JSON.stringify(metadata.originalWork || "")}`,
     `author: ${JSON.stringify(metadata.author || "")}`,
+    `circle: ${JSON.stringify(metadata.circle || "")}`,
     `tags: [${(metadata.tags || []).map((tag) => JSON.stringify(tag.name)).join(", ")}]`,
     `type: ${metadata.contentType || ""}`,
     `ageRating: ${metadata.ageRating || ""}`,
@@ -332,6 +346,7 @@ function serializeMarkdown(metadata, fallbackTitle = "") {
     `# ${title}`,
     metadata.originalTitle ? `原标题：${metadata.originalTitle}` : "",
     metadata.author ? `作者：${metadata.author}` : "",
+    metadata.circle ? `社团：${metadata.circle}` : "",
     metadata.tags?.length
       ? `标签：${metadata.tags.map((tag) => tag.name).join("，")}`
       : "",

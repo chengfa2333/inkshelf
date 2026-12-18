@@ -8,8 +8,10 @@ function sortTitleFor(item) {
 }
 
 function compareAuthors(left, right) {
-  const leftAuthor = String(left.author || "").trim();
-  const rightAuthor = String(right.author || "").trim();
+  const leftAuthor =
+    String(left.author || "").trim() || String(left.circle || "").trim();
+  const rightAuthor =
+    String(right.author || "").trim() || String(right.circle || "").trim();
   if (leftAuthor && !rightAuthor) {
     return -1;
   }

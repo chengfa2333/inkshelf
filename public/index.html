@@ -47,7 +47,7 @@
           <input
             id="searchInput"
             type="search"
-            placeholder="搜索标题、作者、标签或简介…"
+            placeholder="搜索标题、作者、社团、标签或简介…"
             autocomplete="off"
             spellcheck="false"
           />
@@ -329,6 +329,7 @@
 
                   <dl class="series-facts" id="seriesFactsSection">
                     <div><dt>作者</dt><dd id="seriesDetailAuthor">未知</dd></div>
+                    <div id="seriesDetailCircleRow" hidden><dt>社团</dt><dd id="seriesDetailCircle"></dd></div>
                     <div id="seriesDetailOriginalWorkRow" hidden><dt>原作</dt><dd id="seriesDetailOriginalWork"></dd></div>
                     <div><dt>状态</dt><dd id="seriesDetailStatus">未设置</dd></div>
                     <div><dt>类型</dt><dd id="seriesDetailType">未设置</dd></div>
@@ -756,7 +757,11 @@
           </label>
           <label class="field-group">
             <span>作者</span>
-            <input id="metadataAuthor" type="text" maxlength="200" list="knownAuthors" placeholder="作者或社团名" />
+            <input id="metadataAuthor" type="text" maxlength="200" list="knownAuthors" placeholder="作者或画师名" />
+          </label>
+          <label class="field-group">
+            <span>社团</span>
+            <input id="metadataCircle" type="text" maxlength="200" list="knownCircles" placeholder="同人社团或制作组，可选" />
           </label>
           <label class="field-group" id="metadataOriginalWorkField" hidden>
             <span>原作</span>
@@ -1069,6 +1074,7 @@
     </dialog>
 
     <datalist id="knownAuthors"></datalist>
+    <datalist id="knownCircles"></datalist>
     <datalist id="knownTags"></datalist>
 
     <div class="toast" id="toast" role="status" aria-live="polite"></div>

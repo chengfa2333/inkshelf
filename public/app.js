@@ -145,6 +145,8 @@ import { createApiClient } from "./js/api-client.js";
     seriesDetailOriginalWorkRow: element("seriesDetailOriginalWorkRow"),
     seriesDetailOriginalWork: element("seriesDetailOriginalWork"),
     seriesDetailAuthor: element("seriesDetailAuthor"),
+    seriesDetailCircleRow: element("seriesDetailCircleRow"),
+    seriesDetailCircle: element("seriesDetailCircle"),
     seriesDetailType: element("seriesDetailType"),
     seriesDetailRating: element("seriesDetailRating"),
     seriesDetailLanguage: element("seriesDetailLanguage"),
@@ -252,6 +254,7 @@ import { createApiClient } from "./js/api-client.js";
     metadataOriginalTitle: element("metadataOriginalTitle"),
     metadataSortTitle: element("metadataSortTitle"),
     metadataAuthor: element("metadataAuthor"),
+    metadataCircle: element("metadataCircle"),
     metadataOriginalWorkField: element("metadataOriginalWorkField"),
     metadataOriginalWork: element("metadataOriginalWork"),
     metadataTags: element("metadataTags"),
@@ -269,6 +272,7 @@ import { createApiClient } from "./js/api-client.js";
     cancelMetadataButton: element("cancelMetadataButton"),
     closeMetadataButton: element("closeMetadataButton"),
     knownAuthors: element("knownAuthors"),
+    knownCircles: element("knownCircles"),
     knownTags: element("knownTags"),
     shelfDialog: element("shelfDialog"),
     shelfForm: element("shelfForm"),
@@ -764,8 +768,10 @@ import { createApiClient } from "./js/api-client.js";
       );
     }
     if (mode === "author") {
-      const leftAuthor = String(left.author || "").trim();
-      const rightAuthor = String(right.author || "").trim();
+      const leftAuthor =
+        String(left.author || "").trim() || String(left.circle || "").trim();
+      const rightAuthor =
+        String(right.author || "").trim() || String(right.circle || "").trim();
       if (leftAuthor && !rightAuthor) {
         return -1;
       }
@@ -1040,6 +1046,7 @@ import { createApiClient } from "./js/api-client.js";
           comic.sortTitle,
           comic.originalWork,
           comic.author,
+          comic.circle,
           contentTypeLabel(comic.contentType),
           ageRatingLabel(comic.ageRating),
           languageLabel(comic.language),
@@ -1123,6 +1130,7 @@ import { createApiClient } from "./js/api-client.js";
         [
           record.series.title,
           record.series.author,
+          record.series.circle,
           record.series.parent,
           record.chapter.label,
           record.chapter.title,
@@ -1600,6 +1608,13 @@ import { createApiClient } from "./js/api-client.js";
       author.addEventListener("click", () => filterByValue(comic.author));
       info.append(author);
     }
+    if (comic.circle) {
+      const circle = makeElement("button", "comic-author", `社团 · ${comic.circle}`);
+      circle.type = "button";
+      circle.title = `搜索社团：${comic.circle}`;
+      circle.addEventListener("click", () => filterByValue(comic.circle));
+      info.append(circle);
+    }
 
     const tags = tagList(comic);
     if (tags.length > 0) {
@@ -1849,6 +1864,9 @@ import { createApiClient } from "./js/api-client.js";
       estimatedHours > 0 ? `~${estimatedHours.toFixed(1)} 小时` : "~0 小时";
     ui.seriesChaptersTab.classList.add("is-active");
     ui.seriesDetailAuthor.textContent = series.author || "未知";
+    const circle = String(series.circle || "").trim();
+    ui.seriesDetailCircle.textContent = circle;
+    ui.seriesDetailCircleRow.hidden = !circle;
     const originalWork =
       series.contentType === "doujinshi"
         ? String(series.originalWork || "").trim()
@@ -1989,12 +2007,13 @@ import { createApiClient } from "./js/api-client.js";
         ),
       );
       const chapterTags = (chapter.tags || []).map(tagName).filter(Boolean);
-      if (chapter.author || chapterTags.length) {
+      if (chapter.circle || chapter.author || chapterTags.length) {
         hoverCard.append(
           makeElement(
             "small",
             "",
             [
+              chapter.circle ? `社团：${chapter.circle}` : "",
               chapter.author ? `作者：${chapter.author}` : "",
               chapterTags.length ? `标签：${chapterTags.join("、")}` : "",
             ]
@@ -2047,6 +2066,7 @@ import { createApiClient } from "./js/api-client.js";
     ui.chapterEditOrder.value = String(chapter.order || 1);
     ui.chapterEditDescription.value = chapter.description || "";
     const sourceParts = [
+      chapter.circle ? `社团：${chapter.circle}` : "",
       chapter.author ? `作者：${chapter.author}` : "",
       (chapter.tags || []).map(tagName).filter(Boolean).length
         ? `标签：${(chapter.tags || []).map(tagName).filter(Boolean).join("、")}`
@@ -2140,7 +2160,8 @@ import { createApiClient } from "./js/api-client.js";
     const meta = [
       `${formatNumber(series.chapterCount)} 话`,
       `${formatNumber(series.pageCount)} 页`,
-      series.author,
+      series.circle ? `社团：${series.circle}` : "",
+      series.author ? `作者：${series.author}` : "",
       contentTypeLabel(series.contentType),
       ageRatingLabel(series.ageRating),
     ].filter(Boolean);
@@ -3108,8 +3129,15 @@ import { createApiClient } from "./js/api-client.js";
     const percent = Math.min(100, Math.round(((reader.page + 1) / total) * 100));
     const isRtl = reader.direction === "rtl";
 
-    const authorLabel = reader.author ? ` · ${reader.author}` : "";
-    ui.readerLocation.textContent = `第 ${formatNumber(reader.page + 1)} 页 · 共 ${formatNumber(total)} 页${authorLabel}`;
+    const creditLabel = [
+      reader.circle ? `社团：${reader.circle}` : "",
+      reader.author ? `作者：${reader.author}` : "",
+    ]
+      .filter(Boolean)
+      .join(" · ");
+    ui.readerLocation.textContent = `第 ${formatNumber(reader.page + 1)} 页 · 共 ${formatNumber(total)} 页${
+      creditLabel ? ` · ${creditLabel}` : ""
+    }`;
     ui.pageCounter.textContent = `${formatNumber(reader.page + 1)} / ${formatNumber(total)}`;
     ui.readerPageIndicator.textContent = `${formatNumber(reader.page + 1)} / ${formatNumber(total)}`;
     ui.readerPageJumpInput.max = String(total);
@@ -3522,10 +3550,14 @@ import { createApiClient } from "./js/api-client.js";
 
   function populateKnownMetadata() {
     const authors = new Set();
+    const circles = new Set();
     const tags = new Set();
     for (const comic of state.comics) {
       if (comic.author) {
         authors.add(comic.author);
+      }
+      if (comic.circle) {
+        circles.add(comic.circle);
       }
       for (const tag of tagList(comic)) {
         tags.add(tag);
@@ -3539,6 +3571,14 @@ import { createApiClient } from "./js/api-client.js";
       authorOptions.append(option);
     }
     ui.knownAuthors.replaceChildren(authorOptions);
+
+    const circleOptions = document.createDocumentFragment();
+    for (const circle of [...circles].sort((left, right) => left.localeCompare(right, "zh-CN"))) {
+      const option = document.createElement("option");
+      option.value = circle;
+      circleOptions.append(option);
+    }
+    ui.knownCircles.replaceChildren(circleOptions);
 
     const tagOptions = document.createDocumentFragment();
     for (const tag of [...tags].sort((left, right) => left.localeCompare(right, "zh-CN"))) {
@@ -3735,6 +3775,7 @@ import { createApiClient } from "./js/api-client.js";
     ui.metadataOriginalTitle.value = comic.originalTitle || "";
     ui.metadataSortTitle.value = comic.sortTitle || "";
     ui.metadataAuthor.value = comic.author || "";
+    ui.metadataCircle.value = comic.circle || "";
     ui.metadataOriginalWork.value = comic.originalWork || "";
     ui.metadataContentType.value = comic.contentType || "";
     updateMetadataOriginalWorkField();
@@ -3791,6 +3832,7 @@ import { createApiClient } from "./js/api-client.js";
           sortTitle: updatedSeries.sortTitle,
           originalWork: updatedSeries.originalWork,
           author: updatedSeries.author,
+          circle: updatedSeries.circle,
           contentType: updatedSeries.contentType,
           ageRating: updatedSeries.ageRating,
           language: updatedSeries.language,
@@ -3812,6 +3854,7 @@ import { createApiClient } from "./js/api-client.js";
         seriesTitle: updatedSeries.title,
         sourceTitle: updatedSeries.sourceTitle,
         author: updatedSeries.author,
+        circle: updatedSeries.circle,
         contentType: updatedSeries.contentType,
         ageRating: updatedSeries.ageRating,
         language: updatedSeries.language,
@@ -3863,6 +3906,7 @@ import { createApiClient } from "./js/api-client.js";
           sortTitle: ui.metadataSortTitle.value,
           originalWork: ui.metadataOriginalWork.value,
           author: ui.metadataAuthor.value,
+          circle: ui.metadataCircle.value,
           contentType: ui.metadataContentType.value,
           ageRating: ui.metadataAgeRating.value,
           language: ui.metadataLanguage.value,
@@ -3923,7 +3967,7 @@ import { createApiClient } from "./js/api-client.js";
     if (!state.metadataComicId) {
       return;
     }
-    if (!window.confirm("确定恢复原始标题，并清空作者、标签、简介和来源网址吗？")) {
+    if (!window.confirm("确定恢复原始标题，并清空作者、社团、标签、简介和来源网址吗？")) {
       return;
     }
 

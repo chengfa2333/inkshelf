@@ -507,6 +507,7 @@ class ComicLibrary {
             pageCount: chapter.pageCount,
             updatedAt: chapter.updatedAt,
             author: chapter.embeddedMetadata?.author || "",
+            circle: chapter.embeddedMetadata?.circle || "",
             description: chapter.embeddedMetadata?.description || "",
             tags: (chapter.embeddedMetadata?.tags || []).map((name) => ({
               name,

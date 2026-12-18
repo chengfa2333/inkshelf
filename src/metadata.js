@@ -28,6 +28,7 @@ function emptyMetadata() {
     sortTitle: "",
     originalWork: "",
     author: "",
+    circle: "",
     contentType: "",
     ageRating: "",
     language: "",
@@ -261,6 +262,7 @@ class MetadataStore {
       originalWork:
         typeof stored.originalWork === "string" ? stored.originalWork : "",
       author: typeof stored.author === "string" ? stored.author : "",
+      circle: typeof stored.circle === "string" ? stored.circle : "",
       contentType:
         typeof stored.contentType === "string" && CONTENT_TYPES.has(stored.contentType)
           ? stored.contentType
@@ -334,6 +336,7 @@ class MetadataStore {
       sortTitle: stored.sortTitle || embedded.sortTitle || "",
       originalWork: stored.originalWork || embedded.originalWork || "",
       author: stored.author || embedded.author || "",
+      circle: stored.circle || embedded.circle || "",
       description: stored.description || embedded.description || "",
       contentType: stored.contentType || embedded.contentType || "",
       ageRating: stored.ageRating || embedded.ageRating || "",
@@ -363,6 +366,7 @@ class MetadataStore {
       sortTitle: textValue(input.sortTitle, "排序标题", 160),
       originalWork: textValue(input.originalWork, "原作", 200),
       author: textValue(input.author, "作者", 200),
+      circle: textValue(input.circle, "社团", 200),
       contentType: choiceValue(input.contentType, "类型", CONTENT_TYPES),
       ageRating: choiceValue(input.ageRating, "年龄分级", AGE_RATINGS),
       language: choiceValue(input.language, "语言", LANGUAGES),

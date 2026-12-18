@@ -124,6 +124,7 @@ before(async () => {
       "---",
       "title: MD 系列标题",
       "author: MD 作者",
+      "circle: MD 社团",
       "tags: [测试标签, 分类]",
       "description: 来自 Markdown 的简介。",
       "type: 日漫",
@@ -153,7 +154,7 @@ test("health endpoint is public", async () => {
   assert.equal(response.status, 200);
   const health = await response.json();
   assert.equal(health.status, "ok");
-  assert.equal(health.version, "2.18.2");
+  assert.equal(health.version, "2.19.0");
   assert.equal(health.revision, "dev");
 });
 
@@ -166,6 +167,9 @@ test("series detail source is rendered as a real external link", async () => {
   assert.match(page, /<option value="name">按名称<\/option>/);
   assert.match(page, /<option value="author">按作者<\/option>/);
   assert.match(page, /id="metadataSortTitle"/);
+  assert.match(page, /id="metadataCircle"/);
+  assert.match(page, /id="knownCircles"/);
+  assert.match(page, /id="seriesDetailCircleRow"/);
   assert.match(page, /id="metadataOriginalWorkField" hidden/);
   assert.match(page, /id="appVersionLabel"/);
   assert.match(page, /id="checkUpdateButton"/);
@@ -198,6 +202,8 @@ test("series detail source is rendered as a real external link", async () => {
   assert.match(script, /if \(mode === "name"\)/);
   assert.match(script, /if \(mode === "author"\)/);
   assert.match(script, /sortTitle: ui\.metadataSortTitle\.value/);
+  assert.match(script, /circle: ui\.metadataCircle\.value/);
+  assert.match(script, /ui\.seriesDetailCircleRow\.hidden = !circle/);
   assert.match(script, /async function loadAppVersion\(/);
   assert.match(script, /async function checkForUpdates\(/);
   assert.match(script, /apiJson\("\/api\/update\/check"\)/);
@@ -224,6 +230,7 @@ test("archives in one folder become ordered chapters of one series", async () =>
   assert.ok(grouped);
   assert.equal(grouped.title, "MD 系列标题");
   assert.equal(grouped.author, "MD 作者");
+  assert.equal(grouped.circle, "MD 社团");
   assert.deepEqual(
     grouped.tags.map((tag) => tag.name),
     ["测试标签", "分类"],
@@ -403,7 +410,8 @@ test("comic metadata supports editable fields, links and search", async () => {
     originalTitle: "Original Title",
     sortTitle: "0000 排序标题",
     originalWork: "原作作品",
-    author: "测试社团",
+    author: "测试作者",
+    circle: "测试社团",
     contentType: "manga",
     ageRating: "explicit",
     language: "zh",
@@ -436,7 +444,8 @@ test("comic metadata supports editable fields, links and search", async () => {
   assert.equal(updated.series.originalTitle, "Original Title");
   assert.equal(updated.series.sortTitle, "0000 排序标题");
   assert.equal(updated.series.originalWork, "原作作品");
-  assert.equal(updated.series.author, "测试社团");
+  assert.equal(updated.series.author, "测试作者");
+  assert.equal(updated.series.circle, "测试社团");
   assert.equal(updated.series.contentType, "manga");
   assert.equal(updated.series.ageRating, "explicit");
   assert.equal(updated.series.language, "zh");
@@ -451,6 +460,8 @@ test("comic metadata supports editable fields, links and search", async () => {
   assert.match(syncedMarkdown, /releaseDate: 2026-12-14/);
   assert.match(syncedMarkdown, /sortTitle: "0000 排序标题"/);
   assert.match(syncedMarkdown, /originalWork: "原作作品"/);
+  assert.match(syncedMarkdown, /circle: "测试社团"/);
+  assert.match(syncedMarkdown, /社团：测试社团/);
   assert.match(syncedMarkdown, /status: ongoing/);
   assert.equal(updated.series.tags[0].name, "科幻");
   assert.equal(updated.series.links[0].label, "E-Hentai");
@@ -481,15 +492,23 @@ test("comic metadata supports editable fields, links and search", async () => {
   const authorSorted = await (
     await request("/api/series?sort=author", { headers: authHeaders })
   ).json();
-  assert.equal(authorSorted.series.find((item) => item.id === comic.id).author, "测试社团");
+  assert.equal(authorSorted.series.find((item) => item.id === comic.id).author, "测试作者");
 
   const authorSearch = await request(
-    `/api/series?q=${encodeURIComponent("测试社团")}`,
+    `/api/series?q=${encodeURIComponent("测试作者")}`,
     { headers: authHeaders },
   );
   const authorResult = await authorSearch.json();
   assert.equal(authorResult.series.length, 1);
   assert.equal(authorResult.series[0].id, comic.id);
+
+  const circleSearch = await request(
+    `/api/series?q=${encodeURIComponent("测试社团")}`,
+    { headers: authHeaders },
+  );
+  const circleResult = await circleSearch.json();
+  assert.equal(circleResult.series.length, 1);
+  assert.equal(circleResult.series[0].id, comic.id);
 
   const tagSearch = await request(
     `/api/series?q=${encodeURIComponent("冒险")}`,
