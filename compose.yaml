@@ -16,7 +16,9 @@ services:
       APP_USER: "${APP_USER:-admin}"
       APP_PASSWORD: "${APP_PASSWORD:-}"
       AUTO_SCAN_INTERVAL: "${AUTO_SCAN_INTERVAL:-60}"
-      INKSHELF_ZIP_CONCURRENCY: "${INKSHELF_ZIP_CONCURRENCY:-2}"
+      INKSHELF_ZIP_CONCURRENCY: "${INKSHELF_ZIP_CONCURRENCY:-4}"
+      INKSHELF_UPDATE_TRIGGER_URL: "${INKSHELF_UPDATE_TRIGGER_URL:-http://watchtower:8080/v1/update}"
+      WATCHTOWER_HTTP_API_TOKEN: "${WATCHTOWER_HTTP_API_TOKEN:-inkshelf-watchtower-token}"
     volumes:
       # Change the left side to your fnOS comic directory.
       - "${COMICS_PATH:-/vol2/1000/Alist/Comic/manga/local}:/comics:rw"
@@ -33,6 +35,9 @@ services:
       WATCHTOWER_LABEL_ENABLE: "true"
       WATCHTOWER_CLEANUP: "true"
       WATCHTOWER_POLL_INTERVAL: "${WATCHTOWER_POLL_INTERVAL:-3600}"
+      WATCHTOWER_HTTP_API_UPDATE: "true"
+      WATCHTOWER_HTTP_API_PERIODIC_POLLS: "true"
+      WATCHTOWER_HTTP_API_TOKEN: "${WATCHTOWER_HTTP_API_TOKEN:-inkshelf-watchtower-token}"
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock
     security_opt:

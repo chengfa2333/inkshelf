@@ -104,6 +104,7 @@ import { createApiClient } from "./js/api-client.js";
     logoutButton: element("logoutButton"),
     appVersionLabel: element("appVersionLabel"),
     checkUpdateButton: element("checkUpdateButton"),
+    applyUpdateButton: element("applyUpdateButton"),
     updateStatusText: element("updateStatusText"),
     libraryHero: element("libraryHero"),
     heroEyebrow: element("heroEyebrow"),
@@ -1850,11 +1851,22 @@ import { createApiClient } from "./js/api-client.js";
     ui.updateStatusText.textContent = "正在连接 GitHub…";
     try {
       const result = await apiJson("/api/update/check");
+      state.latestAvailableVersion = result.updateAvailable ? result.latestVersion : "";
       if (result.updateAvailable) {
-        ui.updateStatusText.textContent = `发现 v${result.latestVersion}，Watchtower 将自动更新`;
+        if (isAdminUser()) {
+          ui.applyUpdateButton.hidden = false;
+          ui.applyUpdateButton.textContent = `立即更新 v${result.latestVersion}`;
+          ui.updateStatusText.textContent = result.canTriggerUpdate
+            ? `发现新版本 v${result.latestVersion}，点击即可拉取镜像更新`
+            : `发现 v${result.latestVersion}（需先在 compose.yaml 开启一键更新通道）`;
+        } else {
+          ui.applyUpdateButton.hidden = true;
+          ui.updateStatusText.textContent = `发现 v${result.latestVersion}，请联系管理员更新`;
+        }
         ui.checkUpdateButton.textContent = "再次检查";
         showToast(`发现新版本 v${result.latestVersion}`, 5000);
       } else {
+        ui.applyUpdateButton.hidden = true;
         ui.updateStatusText.textContent = `当前已是最新版本 · v${result.currentVersion}`;
         ui.checkUpdateButton.textContent = "已是最新";
         showToast("当前已是最新版本");
@@ -1865,6 +1877,78 @@ import { createApiClient } from "./js/api-client.js";
       showToast(error.message, 5000);
     } finally {
       ui.checkUpdateButton.disabled = false;
+    }
+  }
+
+  async function waitForServerRestart(previousVersion, previousRevision) {
+    let sawDisconnect = false;
+    const deadline = Date.now() + 180_000;
+    while (Date.now() < deadline) {
+      await new Promise((resolve) => setTimeout(resolve, 2500));
+      try {
+        const response = await fetch("/api/health", { cache: "no-store" });
+        if (!response.ok) {
+          sawDisconnect = true;
+          continue;
+        }
+        const health = await response.json();
+        const versionChanged =
+          (health.version && previousVersion && health.version !== previousVersion) ||
+          (health.revision && previousRevision && health.revision !== previousRevision);
+        if (versionChanged || sawDisconnect) {
+          ui.updateStatusText.textContent = `已更新至 v${health.version || previousVersion}，正在刷新…`;
+          showToast("更新完成，正在刷新页面…", 3000);
+          setTimeout(() => window.location.reload(), 900);
+          return true;
+        }
+      } catch {
+        sawDisconnect = true;
+        ui.updateStatusText.textContent = "容器正在重启，等待重新连接…";
+      }
+    }
+    return false;
+  }
+
+  async function applyUpdate() {
+    if (!ui.applyUpdateButton || ui.applyUpdateButton.disabled) {
+      return;
+    }
+    const previousVersion = state.appVersion || "";
+    const previousRevision = state.appRevision || "";
+    ui.applyUpdateButton.disabled = true;
+    ui.checkUpdateButton.disabled = true;
+    ui.applyUpdateButton.textContent = "更新中…";
+    ui.updateStatusText.textContent = "正在通知 Watchtower 拉取最新镜像…";
+    let triggered = false;
+    try {
+      const result = await apiJson("/api/update/apply", { method: "POST" });
+      triggered = Boolean(result?.triggered);
+      ui.updateStatusText.textContent = "镜像拉取与重启已触发，等待服务恢复…";
+      showToast("正在后台更新镜像，完成后将自动刷新", 5000);
+    } catch (error) {
+      if (error.status) {
+        ui.updateStatusText.textContent = error.message;
+        ui.applyUpdateButton.textContent = state.latestAvailableVersion
+          ? `立即更新 v${state.latestAvailableVersion}`
+          : "重试更新";
+        ui.applyUpdateButton.disabled = false;
+        ui.checkUpdateButton.disabled = false;
+        showToast(error.message, 6000);
+        return;
+      }
+      // Network drop during POST usually means Watchtower already restarted InkShelf.
+      triggered = true;
+      ui.updateStatusText.textContent = "服务正在重启更新，等待重新连接…";
+    }
+
+    if (triggered) {
+      const reloaded = await waitForServerRestart(previousVersion, previousRevision);
+      if (!reloaded) {
+        ui.updateStatusText.textContent = "更新已触发，请稍后手动刷新页面确认版本";
+        ui.applyUpdateButton.textContent = "重新检查";
+        ui.applyUpdateButton.disabled = false;
+        ui.checkUpdateButton.disabled = false;
+      }
     }
   }
 
@@ -4790,6 +4874,7 @@ import { createApiClient } from "./js/api-client.js";
     });
     ui.settingsButton.addEventListener("click", openSettings);
     ui.checkUpdateButton.addEventListener("click", checkForUpdates);
+    ui.applyUpdateButton?.addEventListener("click", applyUpdate);
     ui.readerSettingsButton.addEventListener("click", () => {
       ui.readerControlsPopover.hidden = true;
       openSettings();
