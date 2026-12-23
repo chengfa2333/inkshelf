@@ -154,7 +154,7 @@ test("health endpoint is public", async () => {
   assert.equal(response.status, 200);
   const health = await response.json();
   assert.equal(health.status, "ok");
-  assert.equal(health.version, "2.21.0");
+  assert.equal(health.version, "2.21.1");
   assert.equal(health.revision, "dev");
 });
 
