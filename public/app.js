@@ -1348,20 +1348,28 @@ import { createApiClient } from "./js/api-client.js";
   }
 
   function toggleSidebar(force) {
-    const open = force ?? !ui.sidebar.classList.contains("is-open");
+    const isCurrentlyOpen =
+      ui.sidebar.classList.contains("is-open") &&
+      !ui.sidebar.classList.contains("is-closing");
+    const open = force ?? !isCurrentlyOpen;
     clearTimeout(state.sidebarCloseTimer);
     if (open) {
+      ui.sidebar.classList.remove("is-closing");
       ui.sidebarScrim.hidden = false;
-      ui.appShell.classList.add("sidebar-open");
-      requestAnimationFrame(() => ui.sidebar.classList.add("is-open"));
-    } else {
-      ui.sidebar.classList.remove("is-open");
+      ui.sidebar.classList.add("is-open");
+      requestAnimationFrame(() => ui.appShell.classList.add("sidebar-open"));
+    } else if (ui.sidebar.classList.contains("is-open")) {
+      ui.sidebar.classList.add("is-closing");
       ui.appShell.classList.remove("sidebar-open");
       state.sidebarCloseTimer = setTimeout(() => {
-        if (!ui.sidebar.classList.contains("is-open")) {
+        if (ui.sidebar.classList.contains("is-closing")) {
+          ui.sidebar.classList.remove("is-open", "is-closing");
           ui.sidebarScrim.hidden = true;
         }
-      }, 420);
+      }, 200);
+    } else {
+      ui.appShell.classList.remove("sidebar-open");
+      ui.sidebarScrim.hidden = true;
     }
     ui.sidebarToggleButton.setAttribute("aria-expanded", String(open));
   }

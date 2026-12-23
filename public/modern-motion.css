@@ -193,39 +193,93 @@ body {
 }
 
 /* ==========================================================================
-   Sidebar Rail & Smooth Drawer
+   Sidebar Rail & Zero-Reflow Floating Glass Drawer (60fps on Desktop & Mobile)
    ========================================================================== */
+.content-layout {
+  transition: none !important;
+}
+
+@media (min-width: 781px) {
+  .content-layout,
+  .app-shell.sidebar-open .content-layout {
+    grid-template-columns: 72px minmax(0, 1fr) !important;
+    transition: none !important;
+  }
+
+  .sidebar {
+    transition:
+      background 220ms var(--ease-smooth),
+      border-color 220ms var(--ease-smooth) !important;
+  }
+
+  .app-shell.sidebar-open .sidebar:not(.is-open) {
+    width: 72px;
+    padding: 0.55rem 0.28rem;
+  }
+
+  .sidebar-scrim:not([hidden]) {
+    display: block !important;
+  }
+}
+
+@media (max-width: 1050px) and (min-width: 781px) {
+  .content-layout,
+  .app-shell.sidebar-open .content-layout {
+    grid-template-columns: 64px minmax(0, 1fr) !important;
+  }
+
+  .app-shell.sidebar-open .sidebar:not(.is-open) {
+    width: 64px;
+  }
+}
+
 .sidebar {
   top: 60px;
   height: calc(100vh - 60px);
   border-right: 1px solid rgba(255, 255, 255, 0.065);
-  background: rgba(13, 13, 18, 0.72);
-  backdrop-filter: blur(26px) saturate(165%);
-  -webkit-backdrop-filter: blur(26px) saturate(165%);
-  transition:
-    background 280ms var(--ease-smooth),
-    box-shadow 320ms var(--ease-drawer),
-    border-color 280ms var(--ease-smooth);
+  background: rgba(13, 13, 18, 0.82);
+  backdrop-filter: blur(22px) saturate(150%);
+  -webkit-backdrop-filter: blur(22px) saturate(150%);
 }
 
 .sidebar.is-open {
-  top: 60px;
-  border-right: 1px solid rgba(255, 255, 255, 0.12);
-  border-radius: 0 18px 18px 0;
-  background: rgba(18, 18, 24, 0.92);
+  position: fixed !important;
+  z-index: 45;
+  top: 60px !important;
+  bottom: 0;
+  left: 0;
+  width: var(--sidebar-expanded-width, 260px) !important;
+  height: auto !important;
+  padding: 0.85rem !important;
+  border-right: 1px solid rgba(255, 255, 255, 0.13);
+  border-radius: 0 18px 18px 0 !important;
+  background: rgba(16, 16, 22, 0.94);
   box-shadow:
-    28px 0 80px rgba(0, 0, 0, 0.65),
-    inset -1px 0 0 rgba(255, 255, 255, 0.06);
-  backdrop-filter: blur(36px) saturate(180%);
-  -webkit-backdrop-filter: blur(36px) saturate(180%);
-  animation: modern-drawer-in 320ms var(--ease-drawer) both;
+    24px 0 64px rgba(0, 0, 0, 0.62),
+    inset -1px 0 0 rgba(255, 255, 255, 0.06) !important;
+  backdrop-filter: blur(28px) saturate(165%);
+  -webkit-backdrop-filter: blur(28px) saturate(165%);
+  animation: modern-drawer-in 240ms var(--ease-out-expo) both !important;
+}
+
+.sidebar.is-open.is-closing {
+  animation: modern-drawer-out 190ms var(--ease-smooth) both !important;
+  pointer-events: none;
 }
 
 .sidebar-scrim {
-  background: rgba(4, 4, 8, 0.56);
-  backdrop-filter: blur(6px);
-  -webkit-backdrop-filter: blur(6px);
-  transition: opacity 280ms var(--ease-smooth);
+  z-index: 40;
+  background: rgba(4, 4, 8, 0.38);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 220ms var(--ease-smooth);
+}
+
+.app-shell.sidebar-open .sidebar-scrim {
+  opacity: 1;
+  pointer-events: auto;
 }
 
 .nav-item {
@@ -1073,11 +1127,22 @@ body {
 @keyframes modern-drawer-in {
   from {
     opacity: 0;
-    transform: translateX(-22px);
+    transform: translateX(-20px);
   }
   to {
     opacity: 1;
     transform: translateX(0);
+  }
+}
+
+@keyframes modern-drawer-out {
+  from {
+    opacity: 1;
+    transform: translateX(0);
+  }
+  to {
+    opacity: 0;
+    transform: translateX(-18px);
   }
 }
 
