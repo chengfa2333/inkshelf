@@ -1215,6 +1215,35 @@ import { createApiClient } from "./js/api-client.js";
     }
   }
 
+  function triggerEnterAnimation(target, className = "is-view-entering") {
+    if (!target) {
+      return;
+    }
+    target.classList.remove(className);
+    void target.offsetWidth;
+    target.classList.add(className);
+  }
+
+  function pulsePop(target) {
+    if (!target) {
+      return;
+    }
+    target.classList.remove("is-popping");
+    void target.offsetWidth;
+    target.classList.add("is-popping");
+    target.addEventListener(
+      "animationend",
+      () => target.classList.remove("is-popping"),
+      { once: true },
+    );
+  }
+
+  function syncRangeProgress(pageIndex, totalPages) {
+    const max = Math.max(1, totalPages - 1);
+    const pct = totalPages <= 1 ? 100 : Math.min(100, Math.max(0, (pageIndex / max) * 100));
+    ui.pageRange.style.setProperty("--range-progress", `${pct.toFixed(2)}%`);
+  }
+
   function renderHistoryPanel(records) {
     ui.historySummary.textContent =
       records.length > 0
@@ -1231,8 +1260,9 @@ import { createApiClient } from "./js/api-client.js";
       ui.historyList.append(empty);
       return;
     }
-    for (const record of records) {
+    records.forEach((record, index) => {
       const item = makeElement("article", "history-item");
+      item.style.setProperty("--stagger-index", String(Math.min(index, 16)));
       const open = makeElement("button", "history-open-button");
       open.type = "button";
       open.addEventListener("click", () =>
@@ -1270,7 +1300,7 @@ import { createApiClient } from "./js/api-client.js";
       remove.addEventListener("click", () => removeHistoryEntry(record.comicId));
       item.append(open, remove);
       ui.historyList.append(item);
-    }
+    });
   }
 
   function renderCustomShelves() {
@@ -1465,9 +1495,11 @@ import { createApiClient } from "./js/api-client.js";
       return;
     }
 
-    for (const comic of visibleComics) {
-      ui.comicGrid.append(createComicCard(comic));
-    }
+    visibleComics.forEach((comic, index) => {
+      const card = createComicCard(comic);
+      card.style.setProperty("--stagger-index", String(Math.min(index, 16)));
+      ui.comicGrid.append(card);
+    });
 
     ui.emptyState.hidden = visibleComics.length > 0;
     if (visibleComics.length === 0) {
@@ -1541,6 +1573,11 @@ import { createApiClient } from "./js/api-client.js";
       image.loading = "lazy";
       image.decoding = "async";
       image.src = coverUrl(comic);
+      if (image.complete && image.naturalWidth > 0) {
+        image.classList.add("is-loaded");
+      } else {
+        image.addEventListener("load", () => image.classList.add("is-loaded"), { once: true });
+      }
       image.addEventListener("error", () => image.remove(), { once: true });
       coverButton.append(image);
     }
@@ -1833,9 +1870,13 @@ import { createApiClient } from "./js/api-client.js";
       showToast("系列不存在");
       return;
     }
+    const isFreshEntry = ui.seriesPage.hidden || state.seriesViewId !== series.id;
     state.seriesViewId = series.id;
     ui.libraryPage.hidden = true;
     ui.seriesPage.hidden = false;
+    if (isFreshEntry) {
+      triggerEnterAnimation(ui.seriesPage, "is-view-entering");
+    }
     ui.siteHeader.classList.add("is-series");
     ui.headerContext.hidden = false;
     ui.headerSeriesTitle.textContent = series.title;
@@ -1941,9 +1982,10 @@ import { createApiClient } from "./js/api-client.js";
     ui.seriesChapterCount.textContent = `${formatNumber(series.chapterCount)} 个章节`;
     ui.seriesChapterSort.value = state.chapterSort;
     ui.seriesChapterList.replaceChildren();
-    for (const chapter of [...series.chapters].sort((left, right) =>
+    const sortedChapters = [...series.chapters].sort((left, right) =>
       compareChapters(left, right),
-    )) {
+    );
+    sortedChapters.forEach((chapter, chapterIdx) => {
       const chapterProgress = state.reading.progress[chapter.id];
       const percent =
         chapterProgress && chapter.pageCount
@@ -2025,6 +2067,7 @@ import { createApiClient } from "./js/api-client.js";
       row.append(hoverCard);
       row.addEventListener("click", () => openComic(chapter.id));
       const item = makeElement("div", "series-chapter-item");
+      item.style.setProperty("--stagger-index", String(Math.min(chapterIdx, 16)));
       item.append(row);
       if (isAdminUser()) {
         const edit = makeElement("button", "chapter-edit-button");
@@ -2038,7 +2081,7 @@ import { createApiClient } from "./js/api-client.js";
         item.append(edit);
       }
       ui.seriesChapterList.append(item);
-    }
+    });
 
     if (updateHistory) {
       history.pushState(
@@ -2054,6 +2097,7 @@ import { createApiClient } from "./js/api-client.js";
     state.seriesViewId = null;
     ui.seriesPage.hidden = true;
     ui.libraryPage.hidden = false;
+    triggerEnterAnimation(ui.libraryPage, "is-view-entering");
     ui.siteHeader.classList.remove("is-series");
     ui.headerContext.hidden = true;
     document.title = appDocumentTitle("漫画阅读器");
@@ -2248,13 +2292,17 @@ import { createApiClient } from "./js/api-client.js";
         theme: state.settings.theme,
         zoom: 1,
         savedPage: -1,
+        lastTurnDirection: "fade",
       };
       const displayTitle =
         detail.seriesTitle && detail.chapterLabel
           ? `${detail.seriesTitle} · ${detail.chapterLabel}`
           : detail.title;
 
+      clearTimeout(state.readerCloseTimer);
+      ui.readerShell.classList.remove("is-closing");
       ui.readerShell.hidden = false;
+      triggerEnterAnimation(ui.readerShell, "is-entering");
       ui.readerPageJumpForm.hidden = true;
       ui.readerControlsPopover.hidden = true;
       document.body.classList.add("reader-open");
@@ -2820,6 +2868,15 @@ import { createApiClient } from "./js/api-client.js";
         ? [reader.page, reader.page + 1].filter((index) => index < reader.pages.length)
         : [reader.page];
     const imageList = makeElement("div", "page-images");
+    const turnDir = reader.lastTurnDirection || "fade";
+    if (turnDir === "left") {
+      imageList.classList.add("turn-from-left");
+    } else if (turnDir === "right") {
+      imageList.classList.add("turn-from-right");
+    } else {
+      imageList.classList.add("turn-fade");
+    }
+    reader.lastTurnDirection = "fade";
 
     if (indexes.length === 1) {
       imageList.classList.add("is-single-sheet");
@@ -3143,6 +3200,7 @@ import { createApiClient } from "./js/api-client.js";
     ui.readerPageJumpInput.max = String(total);
     ui.pageRange.max = String(total - 1);
     ui.pageRange.value = String(reader.page);
+    syncRangeProgress(reader.page, total);
     ui.progressRead.textContent = `已读 ${percent}%`;
 
     const previousPage = reader.mode === "double" ? reader.page - 2 : reader.page - 1;
@@ -3261,6 +3319,21 @@ import { createApiClient } from "./js/api-client.js";
     }
 
     showReaderControls();
+    const previousPage = reader.page;
+    const step = readerStep();
+    if (Math.abs(target - previousPage) <= step) {
+      const isForward = target > previousPage;
+      const isRtl = reader.direction === "rtl";
+      reader.lastTurnDirection = isRtl
+        ? isForward
+          ? "left"
+          : "right"
+        : isForward
+          ? "right"
+          : "left";
+    } else {
+      reader.lastTurnDirection = "fade";
+    }
     reader.page = target;
     if (reader.mode === "vertical") {
       if (scroll) {
@@ -3330,10 +3403,19 @@ import { createApiClient } from "./js/api-client.js";
       state.stageResizeObserver = null;
     }
     state.reader = null;
-    ui.readerShell.hidden = true;
     ui.readerPageJumpForm.hidden = true;
     ui.readerControlsPopover.hidden = true;
+    ui.pageTray.classList.remove("is-open");
     ui.pageTray.hidden = true;
+    ui.readerShell.classList.remove("is-entering");
+    ui.readerShell.classList.add("is-closing");
+    clearTimeout(state.readerCloseTimer);
+    state.readerCloseTimer = setTimeout(() => {
+      if (!state.reader) {
+        ui.readerShell.hidden = true;
+        ui.readerShell.classList.remove("is-closing");
+      }
+    }, 180);
     document.body.classList.remove("reader-open");
     ui.appShell.inert = false;
     ui.appShell.removeAttribute("aria-hidden");
@@ -3379,10 +3461,16 @@ import { createApiClient } from "./js/api-client.js";
 
     if (state.reader?.seriesId === comicId) {
       updateFavoriteButton();
+      pulsePop(ui.favoriteButton);
     } else if (state.seriesViewId === comicId) {
       showSeriesPage(series);
+      pulsePop(ui.seriesFavoriteButton);
     } else {
       renderLibrary();
+      const cardFav = ui.comicGrid.querySelector(
+        `.comic-card[data-comic-id="${CSS.escape(comicId)}"] .favorite-toggle`,
+      );
+      pulsePop(cardFav);
     }
 
     try {
@@ -3432,14 +3520,23 @@ import { createApiClient } from "./js/api-client.js";
     if (!state.reader) {
       return;
     }
-    const shouldOpen = force ?? ui.pageTray.hidden;
+    const isCurrentlyOpen = !ui.pageTray.hidden && ui.pageTray.classList.contains("is-open");
+    const shouldOpen = force ?? !isCurrentlyOpen;
+    clearTimeout(state.pageTrayCloseTimer);
     if (shouldOpen) {
       renderPageTray();
       clearReaderControlsTimer();
+      ui.pageTray.hidden = false;
+      requestAnimationFrame(() => ui.pageTray.classList.add("is-open"));
     } else {
       showReaderControls();
+      ui.pageTray.classList.remove("is-open");
+      state.pageTrayCloseTimer = setTimeout(() => {
+        if (!ui.pageTray.classList.contains("is-open")) {
+          ui.pageTray.hidden = true;
+        }
+      }, 280);
     }
-    ui.pageTray.hidden = !shouldOpen;
   }
 
   function renderPageTray() {
@@ -4877,8 +4974,15 @@ import { createApiClient } from "./js/api-client.js";
       ui.pageCounter.textContent = `${formatNumber(value + 1)} / ${formatNumber(
         state.reader.pages.length,
       )}`;
+      syncRangeProgress(value, state.reader.pages.length);
       ui.progressRead.textContent = `已读 ${percent}%`;
     });
+
+    const syncHeaderScrollState = () => {
+      ui.siteHeader.classList.toggle("is-scrolled", window.scrollY > 12);
+    };
+    window.addEventListener("scroll", syncHeaderScrollState, { passive: true });
+    syncHeaderScrollState();
     const updatePageHover = (event) => {
       if (!state.reader) {
         return;
