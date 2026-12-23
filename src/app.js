@@ -3,6 +3,7 @@ const fs = require("node:fs");
 const http = require("node:http");
 const path = require("node:path");
 const { pipeline } = require("node:stream/promises");
+const zlib = require("node:zlib");
 const { imageMime } = require("./archive");
 const { AuthStore, LoginRateLimiter } = require("./auth");
 const { sortCatalogItems } = require("./catalog-order");
@@ -22,6 +23,24 @@ const PUBLIC_DIR = path.join(__dirname, "..", "public");
 const MAX_JSON_BODY = 64 * 1024;
 const MAX_COVER_BYTES = 10 * 1024 * 1024;
 const MAX_COVER_JSON_BODY = 15 * 1024 * 1024;
+const MAX_CACHED_ARCHIVE_COVER_BYTES = 15 * 1024 * 1024;
+const COMPRESSIBLE_EXTENSIONS = new Set([
+  ".html",
+  ".css",
+  ".js",
+  ".json",
+  ".svg",
+  ".webmanifest",
+]);
+
+function acceptsGzip(request) {
+  return /\bgzip\b/i.test(String(request?.headers?.["accept-encoding"] || ""));
+}
+
+function buildEtag(rawTag) {
+  const clean = String(rawTag || "unknown").replaceAll('"', "");
+  return `"${clean}"`;
+}
 const CONTENT_TYPE_LABELS = {
   manga: "日漫",
   manhua: "国漫",
@@ -125,13 +144,25 @@ function parseBasicAuthorization(header) {
 }
 
 function sendJson(response, statusCode, payload) {
-  const body = Buffer.from(JSON.stringify(payload));
+  const raw = Buffer.from(JSON.stringify(payload));
+  if (raw.length >= 1024 && acceptsGzip(response.req)) {
+    const compressed = zlib.gzipSync(raw, { level: 4 });
+    response.writeHead(statusCode, {
+      "Content-Type": "application/json; charset=utf-8",
+      "Content-Encoding": "gzip",
+      "Content-Length": compressed.length,
+      Vary: "Accept-Encoding",
+      "Cache-Control": "no-store",
+    });
+    response.end(compressed);
+    return;
+  }
   response.writeHead(statusCode, {
     "Content-Type": "application/json; charset=utf-8",
-    "Content-Length": body.length,
+    "Content-Length": raw.length,
     "Cache-Control": "no-store",
   });
-  response.end(body);
+  response.end(raw);
 }
 
 function sendEmpty(response, statusCode) {
@@ -1248,31 +1279,49 @@ function createApp(config) {
       if (metadata.coverMode === "local" && metadata.coverValue) {
         const fileName = path.basename(metadata.coverValue);
         const coverPath = path.join(config.dataDir, "covers", fileName);
+        const localEtag = buildEtag(`cover-${metadata.updatedAt || fileName}`);
+        if (request.headers["if-none-match"] === localEtag) {
+          response.writeHead(304, {
+            ETag: localEtag,
+            "Cache-Control": "private, max-age=86400, stale-while-revalidate=604800",
+          });
+          response.end();
+          return;
+        }
         try {
-          const data = await fs.promises.readFile(coverPath);
+          const stat = await fs.promises.stat(coverPath);
           response.writeHead(200, {
             "Content-Type": imageMime(fileName) || "application/octet-stream",
-            "Content-Length": data.length,
-            "Cache-Control": "private, max-age=300",
-            ETag: `"cover-${metadata.updatedAt || Date.now()}"`,
+            "Content-Length": stat.size,
+            "Cache-Control": "private, max-age=86400, stale-while-revalidate=604800",
+            ETag: localEtag,
           });
-          response.end(data);
+          await pipeline(fs.createReadStream(coverPath), response);
         } catch {
           sendJson(response, 404, { error: "自定义封面不存在" });
         }
         return;
       }
       if (series.coverPath) {
+        const folderEtag = buildEtag(`folder-cover-${series.coverUpdatedAt || series.updatedAt}`);
+        if (request.headers["if-none-match"] === folderEtag) {
+          response.writeHead(304, {
+            ETag: folderEtag,
+            "Cache-Control": "private, max-age=3600, stale-while-revalidate=86400",
+          });
+          response.end();
+          return;
+        }
         try {
-          const data = await fs.promises.readFile(series.coverPath);
+          const stat = await fs.promises.stat(series.coverPath);
           response.writeHead(200, {
             "Content-Type":
               imageMime(series.coverPath) || "application/octet-stream",
-            "Content-Length": data.length,
-            "Cache-Control": "private, max-age=0, must-revalidate",
-            ETag: `"folder-cover-${series.coverUpdatedAt || series.updatedAt}"`,
+            "Content-Length": stat.size,
+            "Cache-Control": "private, max-age=3600, stale-while-revalidate=86400",
+            ETag: folderEtag,
           });
-          response.end(data);
+          await pipeline(fs.createReadStream(series.coverPath), response);
           return;
         } catch {
           // Fall back to the first available page below.
@@ -1413,10 +1462,40 @@ function createApp(config) {
       return;
     }
 
+    const staticEtag = buildEtag(`static-${stat.size}-${Math.trunc(stat.mtimeMs)}`);
+    if (request.headers["if-none-match"] === staticEtag) {
+      response.writeHead(304, {
+        ETag: staticEtag,
+        "Cache-Control": "public, max-age=0, must-revalidate",
+      });
+      response.end();
+      return;
+    }
+
+    const ext = path.extname(filePath).toLowerCase();
+    const shouldGzip =
+      request.method !== "HEAD" &&
+      stat.size >= 1024 &&
+      COMPRESSIBLE_EXTENSIONS.has(ext) &&
+      acceptsGzip(request);
+
+    if (shouldGzip) {
+      response.writeHead(200, {
+        "Content-Type": contentTypeFor(filePath),
+        "Content-Encoding": "gzip",
+        Vary: "Accept-Encoding",
+        ETag: staticEtag,
+        "Cache-Control": "public, max-age=0, must-revalidate",
+      });
+      await pipeline(fs.createReadStream(filePath), zlib.createGzip({ level: 4 }), response);
+      return;
+    }
+
     response.writeHead(200, {
       "Content-Type": contentTypeFor(filePath),
       "Content-Length": stat.size,
-      "Cache-Control": "no-cache",
+      ETag: staticEtag,
+      "Cache-Control": "public, max-age=0, must-revalidate",
     });
     if (request.method === "HEAD") {
       response.end();
@@ -1425,15 +1504,105 @@ function createApp(config) {
     fs.createReadStream(filePath).pipe(response);
   }
 
+  const coverCacheDir = path.join(config.dataDir, "cover-cache");
+  const inflightCoverCache = new Map();
+
+  async function ensureArchiveCoverCached(comicLibrary, comic, index, cacheKey) {
+    const filePath = path.join(coverCacheDir, `${cacheKey}.bin`);
+    try {
+      const stat = await fs.promises.stat(filePath);
+      if (stat.isFile() && stat.size > 0) {
+        return { filePath, size: stat.size };
+      }
+    } catch {
+      // Cache miss — extract once below.
+    }
+
+    if (inflightCoverCache.has(cacheKey)) {
+      return inflightCoverCache.get(cacheKey);
+    }
+
+    const task = (async () => {
+      const page = await comicLibrary.page(comic, index);
+      if (!page) {
+        return null;
+      }
+      if (!page.stream || page.size > MAX_CACHED_ARCHIVE_COVER_BYTES) {
+        return { directPage: page };
+      }
+      await fs.promises.mkdir(coverCacheDir, { recursive: true });
+      const tempPath = `${filePath}.${process.pid}.${Date.now()}.tmp`;
+      try {
+        await pipeline(page.stream, fs.createWriteStream(tempPath));
+        await fs.promises.rename(tempPath, filePath);
+        const stat = await fs.promises.stat(filePath);
+        return { filePath, size: stat.size, mime: page.mime, name: page.name };
+      } catch (error) {
+        await fs.promises.rm(tempPath, { force: true }).catch(() => {});
+        throw error;
+      }
+    })().finally(() => {
+      inflightCoverCache.delete(cacheKey);
+    });
+
+    inflightCoverCache.set(cacheKey, task);
+    return task;
+  }
+
   async function sendComicPage(response, request, comicLibrary, comic, index, cacheTag) {
-    const etag = `${comic.etag || '"unknown"'}-${cacheTag}`;
+    const etag = buildEtag(`${comic.etag || "unknown"}-${cacheTag}`);
+    const cacheControl = "private, max-age=86400, stale-while-revalidate=604800";
     if (request.headers["if-none-match"] === etag) {
       response.writeHead(304, {
         ETag: etag,
-        "Cache-Control": "private, max-age=300",
+        "Cache-Control": cacheControl,
       });
       response.end();
       return;
+    }
+
+    const isCoverRequest = cacheTag === "series-cover" || cacheTag === "cover";
+    if (isCoverRequest && comic.type === "archive") {
+      const pageMeta = comic.pages?.[index];
+      if (pageMeta) {
+        const cacheKey = crypto
+          .createHash("sha256")
+          .update(`${comic.id}:${etag}:${index}`)
+          .digest("hex")
+          .slice(0, 32);
+        try {
+          const cached = await ensureArchiveCoverCached(comicLibrary, comic, index, cacheKey);
+          if (cached?.filePath) {
+            response.writeHead(200, {
+              "Content-Type": cached.mime || pageMeta.mime || "application/octet-stream",
+              "Content-Length": cached.size,
+              "Cache-Control": cacheControl,
+              ETag: etag,
+              "Content-Disposition": `inline; filename*=UTF-8''${encodeURIComponent(cached.name || pageMeta.name || "cover")}`,
+            });
+            await pipeline(fs.createReadStream(cached.filePath), response);
+            return;
+          }
+          if (cached?.directPage) {
+            const page = cached.directPage;
+            response.writeHead(200, {
+              "Content-Type": page.mime,
+              "Content-Length": page.filePath || page.stream ? page.size : page.data.length,
+              "Cache-Control": cacheControl,
+              ETag: etag,
+              "Content-Disposition": `inline; filename*=UTF-8''${encodeURIComponent(page.name)}`,
+            });
+            if (page.stream) {
+              await pipeline(page.stream, response);
+              return;
+            }
+            response.end(page.data);
+            return;
+          }
+        } catch {
+          // Fall through to standard page streaming if cache write fails.
+        }
+      }
     }
 
     let page;
@@ -1452,7 +1621,7 @@ function createApp(config) {
     response.writeHead(200, {
       "Content-Type": page.mime,
       "Content-Length": page.filePath || page.stream ? page.size : page.data.length,
-      "Cache-Control": "private, max-age=300",
+      "Cache-Control": cacheControl,
       ETag: etag,
       "Content-Disposition": `inline; filename*=UTF-8''${encodeURIComponent(page.name)}`,
     });

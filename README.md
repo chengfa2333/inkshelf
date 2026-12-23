@@ -5,7 +5,7 @@
 
 [![Docker](https://img.shields.io/badge/Docker-amd64%20%7C%20arm64-2496ED?logo=docker&logoColor=white)](https://github.com/chengfa2333/inkshelf/pkgs/container/inkshelf)
 [![Node.js](https://img.shields.io/badge/Node.js-%E2%89%A520-339933?logo=node.js&logoColor=white)](https://nodejs.org/)
-[![Version](https://img.shields.io/badge/Version-v2.20.0-3b82f6)](./package.json)
+[![Version](https://img.shields.io/badge/Version-v2.21.0-3b82f6)](./package.json)
 
 ---
 
@@ -283,7 +283,13 @@ A：项目要求 Node.js ≥ 20，克隆仓库后直接运行 `npm test` 即可�
 
 ## 📝 更新日志
 
-### v2.20.0（最新）
+### v2.21.0（最新）
+- **低功耗 NAS / N100 虚拟机深度性能优化**：
+  - 服务端新增 **Gzip 实时压缩**（JSON 与静态资源传输体积降低 75%+）、**合法 ETag 与 `304` 协商缓存**，以及 **CBZ/ZIP 封面磁盘缓存**（二次打开书架零解压、零网络盘寻道）。
+  - 后台扫描新增 **文件夹元数据缓存** 与 **压缩包内置 Markdown 缓存**（缓存上限提至 2000），大幅降低 60 秒自动扫描对虚拟机 CPU 和磁盘 I/O 的占用；默认 ZIP 并发解压槽位提升至 4。
+  - 前端移除数百个卡片上的 `backdrop-filter` 与 `background-attachment: fixed` 合成瓶颈，加入 `content-visibility: auto` 离屏跳过渲染、分块渐进渲染、搜索防抖与阅读器离线程 `img.decode()` 预解码。
+
+### v2.20.0
 - **现代化视觉统一**：新增黑曜石毛玻璃设计语言，统一书架页、详情页与阅读器的视觉层次与主题适配。
 - **60fps 流畅动效升级**：全部动效迁移至纯 GPU 加速（`transform` + `opacity`），新增卡片交错入场、封面渐显、方向感知翻页过渡、进度条实时填充与收藏弹性反馈。
 
