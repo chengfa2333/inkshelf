@@ -12,7 +12,11 @@ const { readMarkdownMetadata, writeSeriesMarkdown } = require("./markdown");
 const { MetadataStore } = require("./metadata");
 const { ReadingStore } = require("./store");
 const { ShelfStore } = require("./shelves");
-const { checkForUpdates } = require("./update-checker");
+const {
+  checkForUpdates,
+  getUpdateTriggerConfig,
+  triggerWatchtowerUpdate,
+} = require("./update-checker");
 const { createZipPlan, writeZip } = require("./zip");
 const { version: PACKAGE_VERSION } = require("../package.json");
 
@@ -732,13 +736,33 @@ function createApp(config) {
     if (request.method === "GET" && pathname === "/api/update/check") {
       try {
         const result = await checkForUpdates({ currentVersion: APP_VERSION });
+        const triggerConfig = getUpdateTriggerConfig();
         sendJson(response, 200, {
           ...result,
           revision: APP_REVISION,
+          canTriggerUpdate: triggerConfig.enabled,
         });
       } catch (error) {
         sendJson(response, 502, {
           error: `检查更新失败：${error.message}`,
+        });
+      }
+      return;
+    }
+
+    if (request.method === "POST" && pathname === "/api/update/apply") {
+      if (authMode === "accounts") {
+        requireAdmin(request);
+      }
+      try {
+        const result = await triggerWatchtowerUpdate();
+        sendJson(response, 202, {
+          ...result,
+          message: "已通知 Watchtower 拉取最新镜像并重启服务",
+        });
+      } catch (error) {
+        sendJson(response, error.statusCode || 502, {
+          error: error.message || "触发更新失败",
         });
       }
       return;

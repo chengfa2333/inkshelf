@@ -5,7 +5,7 @@
 
 [![Docker](https://img.shields.io/badge/Docker-amd64%20%7C%20arm64-2496ED?logo=docker&logoColor=white)](https://github.com/chengfa2333/inkshelf/pkgs/container/inkshelf)
 [![Node.js](https://img.shields.io/badge/Node.js-%E2%89%A520-339933?logo=node.js&logoColor=white)](https://nodejs.org/)
-[![Version](https://img.shields.io/badge/Version-v2.21.1-3b82f6)](./package.json)
+[![Version](https://img.shields.io/badge/Version-v2.22.0-3b82f6)](./package.json)
 
 ---
 
@@ -107,6 +107,8 @@ services:
       COMICS_DIR: /comics
       DATA_DIR: /data
       AUTO_SCAN_INTERVAL: "60"
+      INKSHELF_UPDATE_TRIGGER_URL: http://watchtower:8080/v1/update
+      WATCHTOWER_HTTP_API_TOKEN: inkshelf-watchtower-token
     volumes:
       # ⬇️ 只改这一行冒号左边的路径，换成你飞牛上真实的漫画文件夹路径
       - /vol2/1000/Comics:/comics:rw
@@ -124,6 +126,9 @@ services:
       WATCHTOWER_LABEL_ENABLE: "true"
       WATCHTOWER_CLEANUP: "true"
       WATCHTOWER_POLL_INTERVAL: "3600"
+      WATCHTOWER_HTTP_API_UPDATE: "true"
+      WATCHTOWER_HTTP_API_PERIODIC_POLLS: "true"
+      WATCHTOWER_HTTP_API_TOKEN: inkshelf-watchtower-token
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock
     security_opt:
@@ -215,7 +220,7 @@ $env:COMICS_DIR=".\comics"; $env:DATA_DIR=".\data"; npm start
 
 每次代码合入 `main` 分支后，GitHub Actions 会自动运行测试并构建 `linux/amd64` 和 `linux/arm64` 多架构镜像，推送至 `ghcr.io/chengfa2333/inkshelf:latest`。
 
-- **查看版本**：打开左侧菜单底部可看到当前版本号，点击 **「检查更新」** 可一键检测是否有新版本（也可访问 `/api/health` 查看）。
+- **查看与一键更新**：打开左侧菜单底部可看到当前版本号，点击 **「检查更新」** 检测新版本；发现新版本后，管理员可直接点击 **「立即更新」**，通过内网 Watchtower HTTP API 自动拉取最新镜像并重启容器，重启完成后页面自动刷新（也可访问 `/api/health` 查看版本）。
 - **自动更新**：使用默认 `compose.yaml` 部署时，Watchtower 会自动检测新镜像并重启容器，**不会丢失任何账号、阅读进度与设置**。
 - **手动立即更新**：
   ```bash
@@ -283,7 +288,10 @@ A：项目要求 Node.js ≥ 20，克隆仓库后直接运行 `npm test` 即可�
 
 ## 📝 更新日志
 
-### v2.21.1（最新）
+### v2.22.0（最新）
+- **应用内一键更新**：在侧边栏「检查更新」基础上新增管理员 **「立即更新」** 功能，通过 `POST /api/update/apply` 安全调用内网 Watchtower HTTP API 立即拉取最新镜像并重启服务，重启完成后前端自动检测恢复并刷新页面。
+
+### v2.21.1
 - **左侧栏零重排丝滑抽屉**：移除桌面端侧边栏展开/收起时的 `grid-template-columns` 挤压动画，改为纯 GPU 合成层悬浮毛玻璃抽屉进出过渡；右侧漫画封面墙不再发生列数跳变、缩放抖动或整页重排。
 
 ### v2.21.0
