@@ -10,7 +10,7 @@ const MAX_TEXT_BYTES = 2 * 1024 * 1024;
 const MAX_DEFLATE_OVERHEAD_BYTES = 64 * 1024;
 const ZIP_IMAGE_CONCURRENCY = Math.max(
   1,
-  Math.trunc(Number(process.env.INKSHELF_ZIP_CONCURRENCY)) || 2,
+  Math.trunc(Number(process.env.INKSHELF_ZIP_CONCURRENCY)) || 4,
 );
 
 let activeZipImageReads = 0;

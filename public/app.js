@@ -1495,11 +1495,26 @@ import { createApiClient } from "./js/api-client.js";
       return;
     }
 
-    visibleComics.forEach((comic, index) => {
-      const card = createComicCard(comic);
-      card.style.setProperty("--stagger-index", String(Math.min(index, 16)));
-      ui.comicGrid.append(card);
-    });
+    state.libraryRenderToken = (state.libraryRenderToken || 0) + 1;
+    const renderToken = state.libraryRenderToken;
+    const CHUNK_SIZE = 48;
+    const appendChunk = (startIndex) => {
+      if (renderToken !== state.libraryRenderToken) {
+        return;
+      }
+      const fragment = document.createDocumentFragment();
+      const endIndex = Math.min(startIndex + CHUNK_SIZE, visibleComics.length);
+      for (let index = startIndex; index < endIndex; index += 1) {
+        const card = createComicCard(visibleComics[index]);
+        card.style.setProperty("--stagger-index", String(Math.min(index, 14)));
+        fragment.append(card);
+      }
+      ui.comicGrid.append(fragment);
+      if (endIndex < visibleComics.length) {
+        requestAnimationFrame(() => appendChunk(endIndex));
+      }
+    };
+    appendChunk(0);
 
     ui.emptyState.hidden = visibleComics.length > 0;
     if (visibleComics.length === 0) {
@@ -2930,14 +2945,33 @@ import { createApiClient } from "./js/api-client.js";
     if (!state.reader) {
       return;
     }
-    for (let offset = step; offset <= step * 2; offset += step) {
-      const target = state.reader.page + offset;
-      if (target >= state.reader.pages.length) {
-        break;
+    if (!state.preloadedImages) {
+      state.preloadedImages = new Map();
+    }
+    const targets = [
+      state.reader.page + step,
+      state.reader.page + step * 2,
+      state.reader.page + step * 3,
+      state.reader.page - step,
+    ];
+    for (const target of targets) {
+      if (target < 0 || target >= state.reader.pages.length) {
+        continue;
+      }
+      const src = pageUrl(state.reader.id, target);
+      if (state.preloadedImages.has(src)) {
+        continue;
       }
       const image = new Image();
       image.decoding = "async";
-      image.src = pageUrl(state.reader.id, target);
+      image.src = src;
+      if (typeof image.decode === "function") {
+        image.decode().catch(() => {});
+      }
+      state.preloadedImages.set(src, image);
+      while (state.preloadedImages.size > 16) {
+        state.preloadedImages.delete(state.preloadedImages.keys().next().value);
+      }
     }
   }
 
@@ -4713,9 +4747,13 @@ import { createApiClient } from "./js/api-client.js";
       }
     });
 
+    let searchDebounceTimer = null;
     ui.searchInput.addEventListener("input", () => {
       state.query = ui.searchInput.value;
-      renderLibrary();
+      clearTimeout(searchDebounceTimer);
+      searchDebounceTimer = setTimeout(() => {
+        renderLibrary();
+      }, 120);
     });
 
     ui.sortSelect.addEventListener("change", () => {

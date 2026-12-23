@@ -19,7 +19,8 @@ const IGNORED_DIRECTORIES = new Set([
   "#recycle",
   "node_modules",
 ]);
-const MAX_ARCHIVE_CACHE_ENTRIES = 200;
+const MAX_ARCHIVE_CACHE_ENTRIES = 2000;
+const MAX_FOLDER_CACHE_ENTRIES = 2000;
 
 function comicId(type, relativePath) {
   return crypto.createHash("sha256").update(`${type}:${relativePath}`).digest("hex").slice(0, 24);
@@ -93,6 +94,7 @@ class ComicLibrary {
     this.seriesById = new Map();
     this.seriesByComicId = new Map();
     this.archiveCache = new Map();
+    this.folderCache = new Map();
     this.scanPromise = null;
     this.lastScannedAt = null;
     this.scanError = null;
@@ -144,6 +146,15 @@ class ComicLibrary {
     for (const archivePath of this.archiveCache.keys()) {
       if (!activeArchives.has(archivePath)) {
         this.archiveCache.delete(archivePath);
+      }
+    }
+
+    const activeFolders = new Set(
+      found.filter((comic) => comic.type === "folder").map((comic) => comic.absolutePath),
+    );
+    for (const folderPath of this.folderCache.keys()) {
+      if (!activeFolders.has(folderPath)) {
+        this.folderCache.delete(folderPath);
       }
     }
 
@@ -209,23 +220,42 @@ class ComicLibrary {
 
     if (imageFiles.length > 0) {
       const relativePath = this.relative(directory);
-      const pages = [];
-      let newestMs = 0;
-      for (const imageName of imageFiles) {
-        const absolutePath = path.join(directory, imageName);
-        let stat;
-        try {
-          stat = await fs.promises.stat(absolutePath);
-        } catch {
-          continue;
+      let dirMtimeMs = 0;
+      try {
+        dirMtimeMs = Math.trunc((await fs.promises.stat(directory)).mtimeMs);
+      } catch {
+        dirMtimeMs = 0;
+      }
+      const folderSignature = `${dirMtimeMs}|${imageFiles.length}|${imageFiles[0]}|${imageFiles[imageFiles.length - 1]}|${coverUpdatedAt || ""}`;
+      const cachedFolder = this.folderCache.get(directory);
+      let pages;
+      let newestMs;
+      if (cachedFolder && cachedFolder.signature === folderSignature) {
+        pages = cachedFolder.pages;
+        newestMs = cachedFolder.newestMs;
+      } else {
+        pages = [];
+        newestMs = 0;
+        for (const imageName of imageFiles) {
+          const absolutePath = path.join(directory, imageName);
+          let stat;
+          try {
+            stat = await fs.promises.stat(absolutePath);
+          } catch {
+            continue;
+          }
+          newestMs = Math.max(newestMs, stat.mtimeMs);
+          pages.push({
+            name: imageName,
+            size: stat.size,
+            mime: imageMime(imageName),
+            absolutePath,
+          });
         }
-        newestMs = Math.max(newestMs, stat.mtimeMs);
-        pages.push({
-          name: imageName,
-          size: stat.size,
-          mime: imageMime(imageName),
-          absolutePath,
-        });
+        this.folderCache.set(directory, { signature: folderSignature, pages, newestMs });
+        while (this.folderCache.size > MAX_FOLDER_CACHE_ENTRIES) {
+          this.folderCache.delete(this.folderCache.keys().next().value);
+        }
       }
 
       found.push(
@@ -244,21 +274,9 @@ class ComicLibrary {
     for (const archiveName of archiveFiles) {
       const absolutePath = path.join(directory, archiveName);
       try {
-        const index = await this.archiveIndex(absolutePath);
+        const { index, embeddedMetadata } = await this.archiveRecord(absolutePath);
         if (index.entries.length === 0) {
           continue;
-        }
-        let embeddedMetadata = {};
-        if (index.markdownEntries.length > 0) {
-          try {
-            const markdown = await readZipText(
-              absolutePath,
-              index.markdownEntries[0],
-            );
-            embeddedMetadata = parseMarkdown(markdown);
-          } catch {
-            embeddedMetadata = {};
-          }
         }
         const archiveCoverIndex = index.entries.findIndex(
           (entry) =>
@@ -357,22 +375,37 @@ class ComicLibrary {
     return path.relative(this.rootDir, absolutePath).replaceAll("\\", "/") || ".";
   }
 
-  async archiveIndex(archivePath) {
+  async archiveRecord(archivePath) {
     const stat = await fs.promises.stat(archivePath);
     const cached = this.archiveCache.get(archivePath);
     const version = `${stat.size}:${Math.trunc(stat.mtimeMs)}`;
     if (cached && cached.version === version) {
       this.archiveCache.delete(archivePath);
       this.archiveCache.set(archivePath, cached);
-      return cached.index;
+      return cached;
     }
 
     const index = await readZipIndex(archivePath);
-    this.archiveCache.set(archivePath, { version, index });
+    let embeddedMetadata = {};
+    if (index.markdownEntries.length > 0) {
+      try {
+        const markdown = await readZipText(archivePath, index.markdownEntries[0]);
+        embeddedMetadata = parseMarkdown(markdown);
+      } catch {
+        embeddedMetadata = {};
+      }
+    }
+    const record = { version, index, embeddedMetadata };
+    this.archiveCache.set(archivePath, record);
     while (this.archiveCache.size > MAX_ARCHIVE_CACHE_ENTRIES) {
       this.archiveCache.delete(this.archiveCache.keys().next().value);
     }
-    return index;
+    return record;
+  }
+
+  async archiveIndex(archivePath) {
+    const record = await this.archiveRecord(archivePath);
+    return record.index;
   }
 
   rebuildSeries() {
