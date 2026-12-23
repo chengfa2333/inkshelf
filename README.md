@@ -5,7 +5,7 @@
 
 [![Docker](https://img.shields.io/badge/Docker-amd64%20%7C%20arm64-2496ED?logo=docker&logoColor=white)](https://github.com/chengfa2333/inkshelf/pkgs/container/inkshelf)
 [![Node.js](https://img.shields.io/badge/Node.js-%E2%89%A520-339933?logo=node.js&logoColor=white)](https://nodejs.org/)
-[![Version](https://img.shields.io/badge/Version-v2.22.0-3b82f6)](./package.json)
+[![Version](https://img.shields.io/badge/Version-v2.22.1-3b82f6)](./package.json)
 
 ---
 
@@ -288,7 +288,10 @@ A：项目要求 Node.js ≥ 20，克隆仓库后直接运行 `npm test` 即可�
 
 ## 📝 更新日志
 
-### v2.22.0（最新）
+### v2.22.1（最新）
+- **修复侧栏展开遮挡/错位问题**：为 `.main-content` 固定网格列（`grid-column: 2`），修复展开悬浮侧边栏时右侧书架被挤入第一列导致大面积黑屏的问题，并补齐展开抽屉的全视口高度。
+
+### v2.22.0
 - **应用内一键更新**：在侧边栏「检查更新」基础上新增管理员 **「立即更新」** 功能，通过 `POST /api/update/apply` 安全调用内网 Watchtower HTTP API 立即拉取最新镜像并重启服务，重启完成后前端自动检测恢复并刷新页面。
 
 ### v2.21.1
